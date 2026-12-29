@@ -1,4 +1,4 @@
-**See it live: [pouria728.github.io/energy-control-room](https://pouria728.github.io/energy-control-room/)**
+**Try it: [pouria728.github.io/energy-control-room](https://pouria728.github.io/energy-control-room/)**, an interactive site: pick any period, compare forecasts with what happened, and read the assistant's answers.
 
 # Energy control room
 
@@ -82,7 +82,8 @@ python -m ecr.ingest --backfill
 dbt build --project-dir dbt --profiles-dir dbt
 python -m ecr.forecast --backtest
 python -m ecr.daily                    # the full morning run
-python -m ecr.service                  # assistant at http://127.0.0.1:8765
+python -m ecr.service                  # the site with live data and a working assistant, http://127.0.0.1:8765
+python -m ecr.export                   # refresh the data the public site shows (docs/site_data.json)
 ```
 
 The assistant and its evaluation call the Claude API: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Then run `python -m eval.run_eval`. The default model is Claude Haiku 5.5, the cheapest current one; set `ECR_MODEL` to try another.

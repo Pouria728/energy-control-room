@@ -2,7 +2,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [docs/**, site/**, .github/workflows/pages.yml]
+    paths: [docs/**, site/**, eval/results.json, .github/workflows/pages.yml]
   workflow_dispatch:
 permissions:
   contents: read

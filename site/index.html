@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy control room</title>
+<meta name="description" content="What electricity cost in Spain, what produced it and how much was used, for any day since January 2024. With a demand forecast and an assistant you can question.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23c8371e'/%3E%3Cpath d='M18 4 8 18h7l-1 10 10-14h-7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band top">
+  <a class="brand" href="#home">Energy control room</a>
+  <nav aria-label="Sections">
+    <a href="#home">Home</a><a href="#explore">Explore</a><a href="#forecast">Forecast</a><a href="#ask">Ask</a><a href="#about">How it works</a>
+  </nav>
+</header>
+<p class="band" id="loading" role="status">Loading the data…</p>
+
+<main hidden>
+<section data-view="home">
+  <div class="band hero">
+    <div>
+      <h1>Spain’s electricity, day by day</h1>
+      <p class="lead">What power cost, what produced it and how much the country used, for any day since January 2024.</p>
+      <p class="actions"><a class="button" href="#explore">Explore the data</a><a class="button quiet" href="#ask">Ask a question</a></p>
+    </div>
+    <figure class="panel">
+      <figcaption><h2 id="hero-title"></h2><p id="hero-note"></p></figcaption>
+      <div class="chart" id="hero-chart"></div>
+    </figure>
+  </div>
+  <div class="band white">
+    <h2 id="glance-title"></h2>
+    <div class="facts" id="glance"></div>
+  </div>
+  <div class="band">
+    <h2>What is it useful for?</h2>
+    <div class="uses">
+      <a href="#explore"><h3>If you pay an electricity bill</h3><p>See which hours tend to be cheap, and how much a windy or sunny week changes the price.</p><span>Find the cheap hours</span></a>
+      <a href="#forecast"><h3>If you work with energy</h3><p>Suppliers, factories and grid operators plan around tomorrow’s demand. See how close a small model gets.</p><span>See the forecast</span></a>
+      <a href="#about"><h3>If you work with data</h3><p>Follow the path from public data to tested tables, a forecast and an assistant that shows its queries.</p><span>See how it works</span></a>
+    </div>
+    <p class="note">This is a personal project built on public data, not an official service. Prices are wholesale: your bill also includes grid charges, taxes and your supplier’s margin.</p>
+  </div>
+</section>
+
+<section data-view="explore" hidden>
+  <div class="band">
+    <h1>Explore the data</h1>
+    <div class="controls">
+      <div class="choices" id="presets" role="group" aria-label="Period"></div>
+      <div class="dates">
+        <button type="button" id="earlier" aria-label="Earlier period">‹</button>
+        <label>From <input type="date" id="from"></label><label>To <input type="date" id="to"></label>
+        <button type="button" id="later" aria-label="Later period">›</button>
+      </div>
+    </div>
+    <p class="finding" id="finding" role="status"></p>
+    <div class="tiles" id="tiles"></div>
+    <figure class="panel">
+      <figcaption class="split"><div><h2 id="trend-title"></h2><p id="trend-note"></p></div>
+        <div class="choices" id="metrics" role="group" aria-label="What to show"></div></figcaption>
+      <div class="chart" id="trend"></div><details class="table"><summary>Show as a table</summary></details>
+    </figure>
+    <div class="pair">
+      <figure class="panel"><figcaption><h2>Where the power came from</h2><p id="mix-note"></p></figcaption><div class="bars" id="mix"></div></figure>
+      <figure class="panel"><figcaption><h2 id="hours-title"></h2><p>Average wholesale price at each hour, €/MWh</p></figcaption>
+        <div class="chart" id="hours"></div><details class="table"><summary>Show as a table</summary></details></figure>
+    </div>
+    <figure class="panel" id="stack-panel">
+      <figcaption><h2>How the sources changed</h2><p id="stack-note"></p></figcaption>
+      <div class="chart" id="stack"></div><details class="table"><summary>Show as a table</summary></details>
+    </figure>
+  </div>
+</section>
+
+<section data-view="forecast" hidden>
+  <div class="band">
+    <h1>How much power will Spain need?</h1>
+    <p class="lead">Every morning a model forecasts demand for each hour of the next day. Pick a day to see how close it came.</p>
+    <div class="controls">
+      <div class="choices" id="fc-days" role="group" aria-label="Interesting days"></div>
+      <div class="dates"><button type="button" id="fc-earlier" aria-label="Previous day">‹</button>
+        <label>Day <input type="date" id="fc-day"></label><button type="button" id="fc-later" aria-label="Next day">›</button></div>
+    </div>
+    <p class="finding" id="fc-finding" role="status"></p>
+    <figure class="panel"><figcaption><h2 id="fc-title"></h2><p>Demand in each hour, gigawatts. One gigawatt is about one large nuclear reactor.</p></figcaption>
+      <div class="chart" id="fc-chart"></div><details class="table"><summary>Show as a table</summary></details></figure>
+  </div>
+  <div class="band white">
+    <h2 id="score-title"></h2>
+    <p id="score-note"></p>
+    <div class="scores" id="scores"></div>
+    <div class="facts">
+      <div><h3>What it looks at</h3><p>Hour, weekday, public holidays, recent demand and the temperature forecast.</p></div>
+      <div><h3>What it may not see</h3><p>Anything after the end of the day two days before. Automatic tests check this.</p></div>
+      <div><h3>Where it struggles</h3><p id="weakness"></p></div>
+    </div>
+  </div>
+</section>
+
+<section data-view="ask" hidden>
+  <div class="band">
+    <h1>Ask the data a question</h1>
+    <p class="lead">An AI assistant turns your question into a database query, runs it and explains the result. You can check the query yourself.</p>
+    <form id="ask-form" hidden>
+      <label for="q">Your question, in any language</label>
+      <div><input id="q" required maxlength="500" placeholder="Which day last month was the windiest?" autocomplete="off"><button class="button">Ask</button></div>
+    </form>
+    <div class="ask">
+      <div><h2 id="examples-title"></h2><div class="questions" id="examples"></div></div>
+      <article class="panel" id="answer" aria-live="polite">
+        <p class="asked" id="asked" dir="auto"></p><p class="reply" id="reply" dir="auto"></p>
+        <div class="chart" id="answer-chart"></div>
+        <details id="proof"><summary>Check the query and the numbers</summary><pre id="sql"></pre><div class="scroll" id="rows"></div></details>
+      </article>
+    </div>
+    <p class="note" id="ask-note"></p>
+  </div>
+  <div class="band white">
+    <h2>What it can and cannot answer</h2>
+    <div class="facts">
+      <div><h3>It knows</h3><p>Demand, prices and temperature by hour, sources of power by day, and how good the forecasts were.</p></div>
+      <div><h3>It does not know</h3><p>Other countries, future prices, or your own bill. It should say so instead of guessing.</p></div>
+      <div><h3>How often it is right</h3><p>It answered <!--ACCURACY--> test questions correctly. Check the query when the answer matters.</p></div>
+    </div>
+  </div>
+</section>
+
+<section data-view="about" hidden>
+  <div class="band">
+    <h1>How it works</h1>
+    <p class="lead">The same steps are scheduled to run every morning on their own.</p>
+    <ol class="steps">
+      <li><h3>Collect</h3><p>Yesterday’s demand, prices, sources and weather arrive from two public services.</p></li>
+      <li><h3>Clean</h3><p>Units and clock changes are sorted out. The original stays untouched.</p></li>
+      <li><h3>Test</h3><p>29 checks look for gaps, repeats and impossible values. If one fails, no forecast is made.</p></li>
+      <li><h3>Forecast</h3><p>The model estimates demand for each hour of tomorrow.</p></li>
+      <li><h3>Warn</h3><p>An unusual price or demand sends a short message to the author’s phone.</p></li>
+    </ol>
+  </div>
+  <div class="band white">
+    <div class="story">
+      <div><h2>The hour that looked wrong</h2>
+        <p>One of the checks found a strange jump, night after night: a single hour with far more demand than the hours around it. We found 756 of them and replaced each with an estimate.</p>
+        <p>We do not know the cause, and there may be an explanation we have missed.</p></div>
+      <figure><div class="chart" id="example"></div></figure>
+    </div>
+  </div>
+  <div class="band">
+    <h2>Read more</h2>
+    <details class="doc"><summary>The week in the market, a one-page note</summary><div><!--WEEK--></div></details>
+    <details class="doc"><summary>What we saw in the source data, and our evidence</summary><div><!--QUALITY--></div></details>
+    <details class="doc"><summary>The Power BI report</summary><div><p>The same tables also feed a Power BI report. This is a picture of it; the file is in the repository.</p><a href="dashboard.png"><img src="dashboard.png" loading="lazy" alt="Power BI report for one week: renewable share, price, peak demand, forecast error, demand by hour and generation by source"></a></div></details>
+    <details class="doc"><summary>Tools used</summary><div><p>Python, SQL Server, dbt, LightGBM, Claude, n8n, Power BI and GitHub Actions. <a href="https://github.com/Pouria728/energy-control-room">All the code is on GitHub</a>.</p></div></details>
+  </div>
+</section>
+</main>
+
+<footer class="band">
+  <p id="fresh"></p>
+  <p>Data: Red Eléctrica (REData) and Open-Meteo, CC BY 4.0. Independent project, not affiliated with either. <a href="https://github.com/Pouria728/energy-control-room">Code on GitHub</a></p>
+</footer>
+<div id="tip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

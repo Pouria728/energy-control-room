@@ -1,4 +1,4 @@
-"""Small local web service: the assistant's page, plus the endpoints n8n calls.
+"""Small local web service: the website with live data and a working assistant, plus the endpoints n8n calls.
 
   python -m ecr.service        then open http://127.0.0.1:8765
 
@@ -8,15 +8,22 @@ X-Token with the value of ECR_TOKEN from .env.
 import hmac
 import json
 import os
+import runpy
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import alerts, assistant, config, daily
+from . import alerts, assistant, config, daily, export
 
 PORT = int(os.getenv("ECR_PORT", "8765"))
 TOKEN = os.getenv("ECR_TOKEN", "")
 running = threading.Lock()
+SITE = runpy.run_path(str(config.ROOT / "site" / "build.py"))  # the same page the public site shows
+FILES = {
+    "/style.css": (config.ROOT / "site" / "style.css", "text/css"),
+    "/app.js": (config.ROOT / "site" / "app.js", "text/javascript"),
+    "/dashboard.png": (config.ROOT / "docs" / "dashboard.png", "image/png"),
+}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -29,10 +36,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path == "/":
-            self.reply(200, (config.ROOT / "ecr" / "page.html").read_bytes(), "text/html")
-        else:
-            self.reply(404, {"error": "not found"})
+        try:
+            if self.path == "/":
+                self.reply(200, SITE["page"]().encode(), "text/html")
+            elif self.path == "/data.json":
+                self.reply(200, SITE["bundle"](export.data(), live=True))
+            elif self.path in FILES:
+                path, kind = FILES[self.path]
+                self.reply(200, path.read_bytes(), kind)
+            else:
+                self.reply(404, {"error": "not found"})
+        except Exception as exc:
+            self.log_error("%r", exc)
+            self.reply(500, {"error": "the page could not be built; see the log"})
 
     def do_POST(self):
         # Requiring JSON keeps other websites open in the browser from calling these endpoints.
