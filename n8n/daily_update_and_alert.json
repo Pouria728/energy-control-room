@@ -88,26 +88,26 @@
     {
       "id": "4",
       "name": "Send three-line alert",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
       "position": [
         660,
         -100
       ],
       "parameters": {
-        "fromEmail": "REPLACE@example.com",
-        "toEmail": "REPLACE@example.com",
-        "subject": "={{ $json.subject }}",
-        "emailFormat": "text",
-        "text": "={{ $json.text }}",
-        "options": {
-          "appendAttribution": false
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "REPLACE_WITH_CHAT_ID",
+        "text": "={{ $json.text.replaceAll('&','&amp;').replaceAll('<','&lt;') }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "credentials": {
-        "smtp": {
+        "telegramApi": {
           "id": "REPLACE",
-          "name": "SMTP"
+          "name": "Telegram account"
         }
       },
       "retryOnFail": true,
@@ -148,31 +148,42 @@
     {
       "id": "6",
       "name": "Say the run failed",
-      "type": "n8n-nodes-base.emailSend",
-      "typeVersion": 2.1,
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
       "position": [
         440,
         140
       ],
       "parameters": {
-        "fromEmail": "REPLACE@example.com",
-        "toEmail": "REPLACE@example.com",
-        "subject": "Energy control room: daily run failed",
-        "emailFormat": "text",
-        "text": "=The daily run did not finish after three attempts. Check that the service and SQL Server are running.",
-        "options": {
-          "appendAttribution": false
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "REPLACE_WITH_CHAT_ID",
+        "text": "Energy control room: the daily run did not finish after three attempts. Check that the service and SQL Server are running.",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML"
         }
       },
       "credentials": {
-        "smtp": {
+        "telegramApi": {
           "id": "REPLACE",
-          "name": "SMTP"
+          "name": "Telegram account"
         }
       },
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
+    },
+    {
+      "id": "7",
+      "name": "Run by hand",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        180
+      ],
+      "parameters": {}
     }
   ],
   "connections": {
@@ -222,6 +233,17 @@
         [
           {
             "node": "Mark alert as sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run by hand": {
+      "main": [
+        [
+          {
+            "node": "Run daily update",
             "type": "main",
             "index": 0
           }

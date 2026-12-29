@@ -17,7 +17,8 @@ def dbt(*args):
     results = project / "target" / "run_results.json"
     results.unlink(missing_ok=True)
     run = subprocess.run([str(exe), "build", "--project-dir", str(project), "--profiles-dir", str(project), *args],
-                         capture_output=True, text=True, encoding="utf-8", errors="replace")
+                         capture_output=True, text=True, encoding="utf-8", errors="replace",
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if not results.exists():
         return [f"dbt did not run: {run.stdout[-300:]}"]
     return [f"{r['unique_id'].split('.')[2]}: {r['message']}"

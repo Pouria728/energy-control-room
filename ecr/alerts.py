@@ -53,7 +53,7 @@ def load_days(con):
 
 
 def summary(problems=()):
-    """Message for n8n. Kinds already emailed for that day are left out, so a rerun does not repeat them."""
+    """Message for n8n. Kinds already sent for that day are left out, so a rerun does not repeat them."""
     con = db.connect()
     days = load_days(con)
     day, price, _, _, peak, renewable = days[-1]

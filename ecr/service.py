@@ -8,6 +8,7 @@ X-Token with the value of ECR_TOKEN from .env.
 import hmac
 import json
 import os
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -65,5 +66,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    if sys.stderr is None:  # started by pythonw, which has no console: write to a file instead
+        (config.ROOT / "logs").mkdir(exist_ok=True)
+        sys.stdout = sys.stderr = open(config.ROOT / "logs" / "service.log", "a", encoding="utf-8", buffering=1)
     print(f"http://127.0.0.1:{PORT}" + ("" if TOKEN else "  (ECR_TOKEN is not set, so /run/daily is off)"))
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
