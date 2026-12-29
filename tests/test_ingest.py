@@ -34,7 +34,7 @@ def test_windows_cover_every_day_once():
     assert all((b[0] - a[1]).days == 1 for a, b in zip(parts, parts[1:]))
 
 
-def test_upsert_twice_keeps_one_row_and_both_october_hours():
+def test_upsert_twice_keeps_one_row_and_both_october_hours(database):
     con = db.connect()
     try:
         con.execute("create table #t (ts datetimeoffset(0) primary key, value_mwh float, updated_at datetime2(0))")

@@ -41,12 +41,12 @@ def test_parser_accepts_normal_queries():
     "select top 1 * from msdb.dbo.sysjobs",
     "exec xp_cmdshell 'dir'",
 ])
-def test_database_refuses(sql):
+def test_database_refuses(database, sql):
     with pytest.raises((db.pyodbc.Error, TypeError)):
         columns, rows = assistant.run_query(sql)
         pytest.fail(f"database allowed it: {columns} {rows[:1]}")
 
 
-def test_reader_can_read_reports_and_nothing_was_changed():
+def test_reader_can_read_reports_and_nothing_was_changed(database):
     _, rows = assistant.run_query("select count(*), min(demand_mwh) from report.daily_summary")
     assert rows[0][0] > 1000 and rows[0][1] > 0

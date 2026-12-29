@@ -98,6 +98,8 @@ dbt build --project-dir dbt --profiles-dir dbt
 python -m pytest
 ```
 
+Without SQL Server, `python -m pytest` still runs the leak, error and query-parser tests, and skips the ones that need a database.
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE). The data belongs to its sources.
