@@ -1,3 +1,5 @@
+**See it live: [pouria728.github.io/energy-control-room](https://pouria728.github.io/energy-control-room/)**
+
 # Energy control room
 
 [![tests](https://github.com/Pouria728/energy-control-room/actions/workflows/tests.yml/badge.svg)](https://github.com/Pouria728/energy-control-room/actions/workflows/tests.yml)

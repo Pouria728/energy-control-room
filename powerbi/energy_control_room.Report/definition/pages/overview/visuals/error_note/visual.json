@@ -23,11 +23,11 @@
                       "Entity": "hourly_forecast"
                     }
                   },
-                  "Property": "Forecast Error Note"
+                  "Property": "Forecast Error Week Before"
                 }
               },
-              "queryRef": "hourly_forecast.Forecast Error Note",
-              "nativeQueryRef": "Forecast Error Note"
+              "queryRef": "hourly_forecast.Forecast Error Week Before",
+              "nativeQueryRef": "Forecast Error Week Before"
             }
           ]
         }

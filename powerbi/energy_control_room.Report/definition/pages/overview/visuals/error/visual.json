@@ -23,11 +23,11 @@
                       "Entity": "hourly_forecast"
                     }
                   },
-                  "Property": "Forecast Error Last Day"
+                  "Property": "Forecast Error"
                 }
               },
-              "queryRef": "hourly_forecast.Forecast Error Last Day",
-              "nativeQueryRef": "Forecast Error Last Day"
+              "queryRef": "hourly_forecast.Forecast Error",
+              "nativeQueryRef": "Forecast Error"
             }
           ]
         }
@@ -177,7 +177,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Forecast error, last day'"
+                  "Value": "'Forecast error'"
                 }
               }
             },

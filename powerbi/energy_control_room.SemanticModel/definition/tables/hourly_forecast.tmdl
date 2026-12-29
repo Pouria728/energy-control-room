@@ -9,19 +9,11 @@ table hourly_forecast
 		formatString: 0.0
 		lineageTag: cdfd340e-c901-48ad-a5a0-0a320f6818a7
 
-	measure 'Last Day' = CALCULATE(MAX(hourly_market[local_date]), REMOVEFILTERS(calendar))
-		formatString: d mmmm yyyy
-		lineageTag: 8d5c4759-ca96-491d-8d0f-e722bf4c85f8
-
-	measure 'Forecast Error Last Day' = VAR d = [Last Day] RETURN DIVIDE(CALCULATE(AVERAGE(hourly_forecast[model_error_pct]), REMOVEFILTERS(calendar), calendar[local_date] = d), 100)
-		formatString: 0.0%;-0.0%;0.0%
-		lineageTag: 2d7095d7-1dd9-4833-9c98-17d0bfa3925b
-
-	measure 'Forecast Error Week' = DIVIDE(AVERAGE(hourly_forecast[model_error_pct]), 100)
+	measure 'Forecast Error' = DIVIDE(AVERAGE(hourly_forecast[model_error_pct]), 100)
 		formatString: 0.0%;-0.0%;0.0%
 		lineageTag: 4dbfbea5-4cf4-4fac-8cd9-ea7617224609
 
-	measure 'Forecast Error Note' = FORMAT([Last Day], "d MMMM yyyy", "en-US") & ", selected week " & FORMAT([Forecast Error Week], "0.0%", "en-US")
+	measure 'Forecast Error Week Before' = "week before " & FORMAT(CALCULATE([Forecast Error], DATEADD(calendar[local_date], -7, DAY)), "0.0%", "en-US")
 		lineageTag: e6714485-9cd6-45ce-9327-9796b85a073f
 
 	column local_date

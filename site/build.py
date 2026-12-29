@@ -66,7 +66,7 @@ average error of <strong>{total['model_mape']:.2f}%</strong>, against {total['ba
 <nav><a href="#dashboard">Dashboard</a><a href="#forecast">Forecast</a><a href="#week">This week's note</a>
 <a href="#data-quality">Data quality</a><a href="{REPO}">Code on GitHub</a></nav>
 <section id="dashboard"><h2>Dashboard</h2>
-<a href="dashboard.png"><img src="dashboard.png" alt="Dashboard with renewable share, average price, peak demand and forecast error, a demand line chart and a generation chart by source"></a></section>
+<a href="dashboard.png"><img src="dashboard.png" alt="Dashboard with renewable share, average price, peak demand and forecast error for the week, a demand line chart and a generation chart by source"></a></section>
 <section id="forecast"><h2>Model against baseline</h2>
 <p>Tested from {r['test'][0]} to {r['test'][1]}, a period the model had not seen. The baseline is the same hour one week earlier.</p>
 <div class="scroll"><table><thead><tr><th>Period</th><th>Hours</th><th>Baseline error</th><th>Model error</th></tr></thead><tbody>{table}</tbody></table></div>
