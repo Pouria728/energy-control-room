@@ -18,6 +18,8 @@ _load_env()
 
 SERVER = os.getenv("ECR_SQL_SERVER", "localhost")
 DATABASE = os.getenv("ECR_SQL_DATABASE", "EnergyControlRoom")
+USER = os.getenv("ECR_SQL_USER", "")  # empty: sign in with the Windows account
+PASSWORD = os.getenv("ECR_SQL_PASSWORD", "")
 DRIVER = os.getenv("ECR_SQL_DRIVER", "ODBC Driver 17 for SQL Server")
 HISTORY_START = os.getenv("ECR_HISTORY_START", "2024-01-01")
 RELOAD_DAYS = int(os.getenv("ECR_RELOAD_DAYS", "7"))

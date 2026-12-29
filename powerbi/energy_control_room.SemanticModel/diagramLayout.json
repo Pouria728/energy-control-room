@@ -1,0 +1,74 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 334.2013329581672,
+            "y": 314.0403004589682
+          },
+          "nodeIndex": "calendar",
+          "nodeLineageTag": "8b93dac2-6037-4b19-8a1a-1ac3e6aec9ab",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 530.97616033537156,
+            "y": -50
+          },
+          "nodeIndex": "daily_generation",
+          "nodeLineageTag": "ecf4a738-2d71-42c3-885d-cab9ac5b246d",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 619.09369122628868,
+            "y": 366.148749416672
+          },
+          "nodeIndex": "hourly_forecast",
+          "nodeLineageTag": "c81374c8-2269-4d09-818f-e4fa3f1119da",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 169.90815056307144
+          },
+          "nodeIndex": "hourly_market",
+          "nodeLineageTag": "e2b3f680-4bc9-4b20-83c6-0e1e34e4deb2",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "energy_control_room"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "b8388e7f-f115-5397-bc03-3cf950f346f4"
+  }
+}

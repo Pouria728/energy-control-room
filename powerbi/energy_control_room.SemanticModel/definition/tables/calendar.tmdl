@@ -1,0 +1,36 @@
+table calendar
+	lineageTag: e0f71c2d-888b-4661-864b-743ae44ba235
+	dataCategory: Time
+
+	column local_date
+		dataType: dateTime
+		isKey
+		formatString: d mmmm yyyy
+		lineageTag: 2c70fd9c-d16f-47a5-9477-736fc110b980
+		summarizeBy: none
+		sourceColumn: local_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column week_start
+		dataType: dateTime
+		formatString: d mmmm yyyy
+		lineageTag: 60159b4c-3a10-403e-8edf-fe041c72e039
+		summarizeBy: none
+		sourceColumn: week_start
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	partition calendar = m
+		mode: import
+		source =
+				let
+				Source = Sql.Database("localhost", "EnergyControlRoom"),
+				Rows = Source{[Schema = "report", Item = "calendar"]}[Data],
+				Typed = Table.TransformColumnTypes(Rows, {{"local_date", type date}, {"week_start", type date}}),
+				Kept = Table.SelectColumns(Typed, {"local_date", "week_start"})
+				in
+				Kept
+
+	annotation PBI_ResultType = Table
+

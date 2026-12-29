@@ -1,0 +1,23 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["calendar","hourly_market","daily_generation","hourly_forecast"]
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table calendar
+ref table hourly_market
+ref table daily_generation
+ref table hourly_forecast
+ref table DateTableTemplate_abd16fe3-11c8-4ed5-b1a4-8653727c78cb
+ref table LocalDateTable_23851136-f923-429a-b8a0-a82cf9bf2ea7
+
+ref cultureInfo en-US
+

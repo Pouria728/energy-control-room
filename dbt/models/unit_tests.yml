@@ -1,0 +1,55 @@
+# Small hand-checked inputs. They test the logic; the other tests check the data.
+unit_tests:
+  - name: only_the_inflated_midnight_utc_hour_is_replaced
+    description: >
+      Day 1: 160 between 100 and 100 becomes 99. Day 2: 102 is within 3% and stays. Day 3: the same spike
+      at 01:00 UTC stays, because the rule covers one hour only. The reported value is always kept.
+    model: demand_hourly
+    given:
+      - input: source('raw', 'demand')
+        format: sql
+        rows: |
+          select cast('2025-01-09T23:00:00+00:00' as datetimeoffset(0)) as ts, cast(100 as float) as value_mwh
+          union all select cast('2025-01-10T00:00:00+00:00' as datetimeoffset(0)), 160
+          union all select cast('2025-01-10T01:00:00+00:00' as datetimeoffset(0)), 100
+          union all select cast('2025-01-10T23:00:00+00:00' as datetimeoffset(0)), 100
+          union all select cast('2025-01-11T00:00:00+00:00' as datetimeoffset(0)), 102
+          union all select cast('2025-01-11T01:00:00+00:00' as datetimeoffset(0)), 100
+          union all select cast('2025-01-12T00:00:00+00:00' as datetimeoffset(0)), 100
+          union all select cast('2025-01-12T01:00:00+00:00' as datetimeoffset(0)), 160
+          union all select cast('2025-01-12T02:00:00+00:00' as datetimeoffset(0)), 100
+    expect:
+      rows:
+        - {ts_utc: '2025-01-09T23:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+        - {ts_utc: '2025-01-10T00:00:00', demand_mwh: 99, reported_mwh: 160, is_corrected: 1}
+        - {ts_utc: '2025-01-10T01:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+        - {ts_utc: '2025-01-10T23:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+        - {ts_utc: '2025-01-11T00:00:00', demand_mwh: 102, reported_mwh: 102, is_corrected: 0}
+        - {ts_utc: '2025-01-11T01:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+        - {ts_utc: '2025-01-12T00:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+        - {ts_utc: '2025-01-12T01:00:00', demand_mwh: 160, reported_mwh: 160, is_corrected: 0}
+        - {ts_utc: '2025-01-12T02:00:00', demand_mwh: 100, reported_mwh: 100, is_corrected: 0}
+
+  - name: forecast_error_is_measured_against_actual_demand
+    description: >
+      Forecasts of 90 and 110 against 100 are both 10% wrong. A live forecast replaces the backtest one.
+      An hour that has not happened yet has no error.
+    model: hourly_forecast
+    given:
+      - input: source('ops', 'demand_forecast')
+        format: sql
+        rows: |
+          select cast('2026-01-10T10:00:00+01:00' as datetimeoffset(0)) as ts, 'backtest' as run_type, cast(90 as float) as baseline_mwh, cast(110 as float) as model_mwh
+          union all select cast('2026-01-10T11:00:00+01:00' as datetimeoffset(0)), 'backtest', 150, 150
+          union all select cast('2026-01-10T11:00:00+01:00' as datetimeoffset(0)), 'live', 250, 190
+          union all select cast('2026-01-10T12:00:00+01:00' as datetimeoffset(0)), 'live', 100, 100
+      - input: ref('demand_hourly')
+        format: sql
+        rows: |
+          select cast('2026-01-10T09:00:00' as datetime2(0)) as ts_utc, cast(100 as float) as demand_mwh
+          union all select cast('2026-01-10T10:00:00' as datetime2(0)), 200
+    expect:
+      rows:
+        - {ts_utc: '2026-01-10T09:00:00', run_type: backtest, baseline_error_pct: 10, model_error_pct: 10}
+        - {ts_utc: '2026-01-10T10:00:00', run_type: live, baseline_error_pct: 25, model_error_pct: 5}
+        - {ts_utc: '2026-01-10T11:00:00', run_type: live, baseline_error_pct: null, model_error_pct: null}

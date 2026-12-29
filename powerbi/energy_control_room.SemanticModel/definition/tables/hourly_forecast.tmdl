@@ -1,0 +1,88 @@
+table hourly_forecast
+	lineageTag: 53d0178a-7337-494f-ba7e-8aa7afa3429f
+
+	measure 'Actual GW' = DIVIDE(AVERAGE(hourly_forecast[actual_mwh]), 1000)
+		formatString: 0.0
+		lineageTag: 91a49223-5913-4285-a46e-5a2fc939e16a
+
+	measure 'Forecast GW' = DIVIDE(AVERAGE(hourly_forecast[model_mwh]), 1000)
+		formatString: 0.0
+		lineageTag: cdfd340e-c901-48ad-a5a0-0a320f6818a7
+
+	measure 'Last Day' = CALCULATE(MAX(hourly_market[local_date]), REMOVEFILTERS(calendar))
+		formatString: d mmmm yyyy
+		lineageTag: 8d5c4759-ca96-491d-8d0f-e722bf4c85f8
+
+	measure 'Forecast Error Last Day' = VAR d = [Last Day] RETURN DIVIDE(CALCULATE(AVERAGE(hourly_forecast[model_error_pct]), REMOVEFILTERS(calendar), calendar[local_date] = d), 100)
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 2d7095d7-1dd9-4833-9c98-17d0bfa3925b
+
+	measure 'Forecast Error Week' = DIVIDE(AVERAGE(hourly_forecast[model_error_pct]), 100)
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: 4dbfbea5-4cf4-4fac-8cd9-ea7617224609
+
+	measure 'Forecast Error Note' = FORMAT([Last Day], "d MMMM yyyy", "en-US") & ", selected week " & FORMAT([Forecast Error Week], "0.0%", "en-US")
+		lineageTag: e6714485-9cd6-45ce-9327-9796b85a073f
+
+	column local_date
+		dataType: dateTime
+		formatString: d mmmm yyyy
+		lineageTag: 3f260f71-b753-4a5e-9b1b-1f6fc818839f
+		summarizeBy: none
+		sourceColumn: local_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column hour_start
+		dataType: dateTime
+		formatString: d mmm hh:nn
+		lineageTag: 70644e76-4092-4419-ba35-2fba113b2631
+		summarizeBy: none
+		sourceColumn: hour_start
+
+		variation Variation
+			isDefault
+			relationship: a1d4d2bb-6441-4c46-9f74-a293a3d1fe9d
+			defaultHierarchy: LocalDateTable_23851136-f923-429a-b8a0-a82cf9bf2ea7.'Date Hierarchy'
+
+	column actual_mwh
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 42d277b7-4ab9-4fe0-9b31-5479b8e87170
+		summarizeBy: sum
+		sourceColumn: actual_mwh
+
+		annotation SummarizationSetBy = Automatic
+
+	column model_mwh
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 30a05632-a4b2-4afc-9a22-4ce8035cef4a
+		summarizeBy: sum
+		sourceColumn: model_mwh
+
+		annotation SummarizationSetBy = Automatic
+
+	column model_error_pct
+		dataType: double
+		formatString: #,0.0
+		lineageTag: a660ec0d-b125-4dcb-8276-f1b02b8d5588
+		summarizeBy: sum
+		sourceColumn: model_error_pct
+
+		annotation SummarizationSetBy = Automatic
+
+	partition hourly_forecast = m
+		mode: import
+		source =
+				let
+				Source = Sql.Database("localhost", "EnergyControlRoom"),
+				Rows = Source{[Schema = "report", Item = "hourly_forecast"]}[Data],
+				Typed = Table.TransformColumnTypes(Rows, {{"local_date", type date}}),
+				Hour = Table.AddColumn(Typed, "hour_start", each DateTime.From([local_date]) + #duration(0, [local_hour], 0, 0), type datetime),
+				Kept = Table.SelectColumns(Hour, {"local_date", "hour_start", "actual_mwh", "model_mwh", "model_error_pct"})
+				in
+				Kept
+
+	annotation PBI_ResultType = Table
+

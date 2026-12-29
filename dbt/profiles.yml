@@ -7,7 +7,9 @@ energy_control_room:
       server: "{{ env_var('ECR_SQL_SERVER', 'localhost') }}"
       database: "{{ env_var('ECR_SQL_DATABASE', 'EnergyControlRoom') }}"
       schema: clean
-      windows_login: true
+      windows_login: "{{ env_var('ECR_SQL_USER', '') == '' }}"
+      user: "{{ env_var('ECR_SQL_USER', '') }}"
+      password: "{{ env_var('ECR_SQL_PASSWORD', '') }}"
       encrypt: false
       trust_cert: true
       threads: 4

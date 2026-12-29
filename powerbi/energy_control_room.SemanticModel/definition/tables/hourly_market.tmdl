@@ -1,0 +1,62 @@
+table hourly_market
+	lineageTag: 4cb0695b-d9bc-400d-ac01-18822523d9a3
+
+	measure 'Average Price' = AVERAGE(hourly_market[spot_price_eur_mwh])
+		formatString: 0
+		lineageTag: 063972fd-c65d-4712-b05a-29bfefc249fa
+
+	measure 'Peak Demand GW' = DIVIDE(MAX(hourly_market[demand_mwh]), 1000)
+		formatString: 0.0
+		lineageTag: 1798d113-9fdb-4bf9-ac29-227f6474f87e
+
+	measure 'Average Price Label' = FORMAT([Average Price], "0", "en-US") & " €/MWh"
+		lineageTag: 6e1d0505-5f2a-4499-9d90-9285d2261db5
+
+	measure 'Peak Demand Label' = FORMAT([Peak Demand GW], "0.0", "en-US") & " GW"
+		lineageTag: c19f3d8f-5602-4ee2-bb53-2040d199c856
+
+	measure 'Average Price Week Before' = "week before " & FORMAT(CALCULATE([Average Price], DATEADD(calendar[local_date], -7, DAY)), "0", "en-US")
+		lineageTag: 54b6e2b7-19f0-4ca3-9c81-91e5f7f7e000
+
+	measure 'Peak Demand Week Before' = "week before " & FORMAT(CALCULATE([Peak Demand GW], DATEADD(calendar[local_date], -7, DAY)), "0.0", "en-US")
+		lineageTag: 6c7be5a6-2882-43c7-b176-3707546d6de4
+
+	measure Period = FORMAT(MIN(calendar[local_date]), "d MMMM", "en-US") & " to " & FORMAT(MAX(calendar[local_date]), "d MMMM yyyy", "en-US")
+		lineageTag: 09d78cf0-d1c8-43a9-b47f-0b26ee9e7612
+
+	column local_date
+		dataType: dateTime
+		formatString: d mmmm yyyy
+		lineageTag: bc41a739-0704-4397-896f-eb7442030736
+		summarizeBy: none
+		sourceColumn: local_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column demand_mwh
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 5e7a4085-fdd8-4b19-83c3-3ada0a2659fb
+		summarizeBy: none
+		sourceColumn: demand_mwh
+
+	column spot_price_eur_mwh
+		dataType: double
+		formatString: #,0.0
+		lineageTag: 5c302553-1d9e-4899-a85d-f5cb74099ed2
+		summarizeBy: none
+		sourceColumn: spot_price_eur_mwh
+
+	partition hourly_market = m
+		mode: import
+		source =
+				let
+				Source = Sql.Database("localhost", "EnergyControlRoom"),
+				Rows = Source{[Schema = "report", Item = "hourly_market"]}[Data],
+				Typed = Table.TransformColumnTypes(Rows, {{"local_date", type date}}),
+				Kept = Table.SelectColumns(Typed, {"local_date", "demand_mwh", "spot_price_eur_mwh"})
+				in
+				Kept
+
+	annotation PBI_ResultType = Table
+

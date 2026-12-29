@@ -7,3 +7,5 @@ dbt/logs/
 logs/
 .user.yml
 .pytest_cache/
+_site/
+.pbi/

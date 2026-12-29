@@ -1,0 +1,57 @@
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      ECR_SQL_SERVER: localhost
+      ECR_SQL_DATABASE: ecr_test
+      ECR_SQL_USER: sa
+      ECR_SQL_DRIVER: ODBC Driver 18 for SQL Server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+      - name: Install the SQL Server driver if the runner lacks it
+        run: |
+          if ! odbcinst -q -d | grep -q "ODBC Driver 18"; then
+            curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo tee /etc/apt/trusted.gpg.d/microsoft.asc > /dev/null
+            curl -fsSL https://packages.microsoft.com/config/ubuntu/24.04/prod.list | sudo tee /etc/apt/sources.list.d/mssql-release.list > /dev/null
+            sudo apt-get update -q && sudo ACCEPT_EULA=Y apt-get install -yq msodbcsql18 unixodbc
+          fi
+      - name: Start an empty SQL Server with a one-off password
+        run: |
+          password="Aa1$(openssl rand -hex 16)"
+          echo "::add-mask::$password"
+          echo "ECR_SQL_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run -d --name sql -p 1433:1433 -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$password" mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 60); do
+            docker logs sql 2>&1 | grep -q "Recovery is complete" && exit 0
+            sleep 2
+          done
+          docker logs sql; exit 1
+      - name: Load made-up sample data
+        run: python -m tests.sample_data
+      - name: dbt build, with data tests and unit tests
+        run: dbt build --project-dir dbt --profiles-dir dbt
+      - name: Backtest and live forecast
+        run: |
+          python -m ecr.forecast --backtest > /dev/null
+          python -m ecr.forecast
+          dbt build --project-dir dbt --profiles-dir dbt --select hourly_forecast+
+          git checkout docs/model_results.json
+      - name: Python tests
+        run: python -m pytest -q
+      - name: The assistant's reference queries still run
+        run: python -m eval.run_eval --check-gold
+      - name: The public page builds
+        run: python site/build.py

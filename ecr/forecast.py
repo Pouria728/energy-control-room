@@ -104,10 +104,16 @@ def mape(actual, forecast):
     return float((100 * (forecast - actual).abs() / actual).mean())
 
 
+def split(df, start, end=None):
+    """Rows to learn from and rows to forecast. The day before `start` is left out of training as well:
+    it is not over yet when the first forecast is made."""
+    rows = df[(df.date >= start) & (df.date < end)] if end is not None else df[df.date >= start]
+    return df[df.date < start - timedelta(days=1)], rows
+
+
 def choose_trees(df):
     """Pick the number of trees on the second half of 2025, never on the test year."""
-    train = df[df.date < VALIDATION_START]
-    valid = df[(df.date >= VALIDATION_START) & (df.date < TEST_START)]
+    train, valid = split(df, VALIDATION_START, TEST_START)
     model = fit(train, 1500)
     scores = {n: mape(valid.demand, pd.Series(
         model.predict(valid[FEATURES], num_iteration=n) * valid.same_weekday_mean.to_numpy(), valid.index))
@@ -136,7 +142,8 @@ def store(rows, run_type):
 def backtest():
     df = usable(build(*load()))
     trees, scores = choose_trees(df)
-    train, test = df[df.date < TEST_START], df[df.date >= TEST_START].copy()
+    train, test = split(df, TEST_START)
+    test = test.copy()
     model = fit(train, trees)
     test["model"] = predict(model, test)
     test["day_type"] = np.select([test.holiday_share >= 0.99, test.holiday_share > 0, test.weekday >= 5],

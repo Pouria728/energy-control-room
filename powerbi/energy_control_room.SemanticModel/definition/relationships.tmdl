@@ -1,0 +1,17 @@
+relationship hourly_market_calendar
+	fromColumn: hourly_market.local_date
+	toColumn: calendar.local_date
+
+relationship daily_generation_calendar
+	fromColumn: daily_generation.local_date
+	toColumn: calendar.local_date
+
+relationship hourly_forecast_calendar
+	fromColumn: hourly_forecast.local_date
+	toColumn: calendar.local_date
+
+relationship a1d4d2bb-6441-4c46-9f74-a293a3d1fe9d
+	joinOnDateBehavior: datePartOnly
+	fromColumn: hourly_forecast.hour_start
+	toColumn: LocalDateTable_23851136-f923-429a-b8a0-a82cf9bf2ea7.Date
+

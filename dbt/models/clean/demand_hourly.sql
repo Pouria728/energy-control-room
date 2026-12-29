@@ -1,6 +1,6 @@
--- Known source defect: from 1 Nov 2024 to 30 Nov 2026 the API overstates the 00:00 UTC hour, often by
--- more than half. In the healthy months that hour is always 0.98 to 1.01 times the mean of its two
--- neighbours, so when it exceeds 1.03 it is replaced by 0.99 times that mean. See docs/data_quality.md.
+-- From 1 Nov 2024 to 30 Nov 2026 the 00:00 UTC hour looks overstated, often by more than half. In the other
+-- months it is 0.98 to 1.01 times the mean of its two neighbours, so when it exceeds 1.03 it is replaced by
+-- 0.99 times that mean. The evidence, and what it does not show, is in docs/data_quality.md.
 with hours as (
     select
         cast(switchoffset(ts, 0) as datetime2(0)) as ts_utc,

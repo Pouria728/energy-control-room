@@ -7,9 +7,10 @@ pyodbc.pooling = False  # the assistant drops privileges for a whole session
 
 
 def connect(database=None, autocommit=False):
+    login = f"UID={config.USER};PWD={{{config.PASSWORD}}};" if config.USER else "Trusted_Connection=yes;"
     return pyodbc.connect(
         f"DRIVER={{{config.DRIVER}}};SERVER={config.SERVER};"
-        f"DATABASE={database or config.DATABASE};Trusted_Connection=yes;",
+        f"DATABASE={database or config.DATABASE};{login}TrustServerCertificate=yes;",
         autocommit=autocommit,
         timeout=15,
     )

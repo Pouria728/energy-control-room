@@ -1,0 +1,68 @@
+table daily_generation
+	lineageTag: 67a8e009-e6c6-4fd8-85a0-76d1cc9f0101
+
+	measure 'Generation GWh' = DIVIDE(SUM(daily_generation[generation_mwh]), 1000)
+		formatString: #,0
+		lineageTag: 41ddc6cf-35a5-436b-9b37-c1a2ad21015a
+
+	measure 'Renewable Share' = DIVIDE(CALCULATE(SUM(daily_generation[generation_mwh]), daily_generation[is_renewable] = 1), SUM(daily_generation[generation_mwh]))
+		formatString: 0.0%;-0.0%;0.0%
+		lineageTag: ea761815-68db-4356-8e1c-5ef00b38bfd9
+
+	measure 'Renewable Share Week Before' = "week before " & FORMAT(CALCULATE([Renewable Share], DATEADD(calendar[local_date], -7, DAY)), "0.0%", "en-US")
+		lineageTag: 231290be-a736-439c-9c70-80a8756b9cab
+
+	column local_date
+		dataType: dateTime
+		formatString: d mmmm yyyy
+		lineageTag: d13de339-6a51-421f-9a9c-2bc7173c891b
+		summarizeBy: none
+		sourceColumn: local_date
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column is_renewable
+		dataType: int64
+		formatString: 0
+		lineageTag: 024db885-2aec-4ec9-ac6d-a473cd1d1f07
+		summarizeBy: none
+		sourceColumn: is_renewable
+
+	column generation_mwh
+		dataType: double
+		formatString: #,0.0
+		lineageTag: c039f3b4-36ad-4622-b0c0-57e22060164e
+		summarizeBy: none
+		sourceColumn: generation_mwh
+
+	column chart_group
+		dataType: string
+		lineageTag: bec9489c-2e4e-4330-907b-6a8c0557d11b
+		summarizeBy: none
+		sourceColumn: chart_group
+		sortByColumn: chart_order
+
+	column chart_order
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: cd538879-a919-41dc-a10d-8628ce98a4c7
+		summarizeBy: none
+		sourceColumn: chart_order
+
+	partition daily_generation = m
+		mode: import
+		source =
+				let
+				Source = Sql.Database("localhost", "EnergyControlRoom"),
+				Rows = Source{[Schema = "report", Item = "daily_generation"]}[Data],
+				Typed = Table.TransformColumnTypes(Rows, {{"local_date", type date}}),
+				// Small sources are folded into "Other" so the chart has six colours, not fourteen.
+				Grouped = Table.AddColumn(Typed, "chart_group", each if List.Contains({"Wind", "Solar", "Hydro", "Nuclear", "Gas"}, [source_group]) then [source_group] else "Other", type text),
+				Ordered = Table.AddColumn(Grouped, "chart_order", each List.PositionOf({"Wind", "Solar", "Hydro", "Nuclear", "Gas", "Other"}, [chart_group]), Int64.Type),
+				Kept = Table.SelectColumns(Ordered, {"local_date", "is_renewable", "generation_mwh", "chart_group", "chart_order"})
+				in
+				Kept
+
+	annotation PBI_ResultType = Table
+

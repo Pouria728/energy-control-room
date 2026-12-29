@@ -7,6 +7,7 @@ Two independent guards keep it read-only:
   2. this file: the query must parse as one SELECT over known report tables.
 """
 import json
+import os
 import sys
 from datetime import date, datetime
 from decimal import Decimal
@@ -17,7 +18,7 @@ from sqlglot import exp
 
 from . import config, db
 
-MODEL = "claude-opus-5-6"
+MODEL = os.getenv("ECR_MODEL", "claude-haiku-5-5")
 MAX_ROWS = 1000
 
 NOTES = """
@@ -114,9 +115,8 @@ def call(client, system, content, schema=None):
     output = {"effort": "medium"}
     if schema:
         output["format"] = {"type": "json_schema", "schema": schema}
-    response = client.beta.messages.create(
+    response = client.messages.create(
         model=MODEL, max_tokens=16000, system=system, output_config=output,
-        betas=["server-side-fallback-2026-07-01"], fallbacks="default",
         messages=[{"role": "user", "content": content}])
     if response.stop_reason != "end_turn":
         raise RuntimeError(f"the model returned no usable answer ({response.stop_reason})")
