@@ -1,0 +1,715 @@
+{
+  "date": "2026-12-29",
+  "model": "claude-haiku-5-5",
+  "correct": 29,
+  "total": 30,
+  "accuracy_pct": 96.7,
+  "results": [
+    {
+      "id": 1,
+      "question": "What share of electricity came from wind yesterday?",
+      "correct": true,
+      "gold": [
+        [
+          34.324739334789015
+        ]
+      ],
+      "sql": "SELECT wind_share_pct FROM report.daily_summary WHERE local_date = '2026-12-28';",
+      "rows": [
+        [
+          34.324739334789015
+        ]
+      ],
+      "reason": "Yesterday is 2026-12-28, the latest complete day. The daily_summary table has a wind_share_pct column for each day, so this returns the single wind share for that date."
+    },
+    {
+      "id": 2,
+      "question": "What was the renewable share on 15 May 2026?",
+      "correct": true,
+      "gold": [
+        [
+          69.1840361325164
+        ]
+      ],
+      "sql": "SELECT renewable_share_pct FROM report.daily_summary WHERE local_date = '2026-05-15'",
+      "rows": [
+        [
+          69.1840361325164
+        ]
+      ],
+      "reason": "The daily_summary table has a renewable_share_pct column with one row per local_date, so the renewable share for 15 May 2026 is a direct lookup."
+    },
+    {
+      "id": 3,
+      "question": "What was the highest hourly demand in 2025?",
+      "correct": true,
+      "gold": [
+        [
+          38382.991
+        ]
+      ],
+      "sql": "SELECT TOP 1 ts_local, demand_mwh FROM report.hourly_market WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' ORDER BY demand_mwh DESC;",
+      "rows": [
+        [
+          "2025-01-16 20:00:00",
+          38382.991
+        ]
+      ],
+      "reason": "Highest hourly demand is the maximum demand_mwh in report.hourly_market for calendar year 2025, returned with its local timestamp."
+    },
+    {
+      "id": 4,
+      "question": "On which date was the highest hourly demand of 2025?",
+      "correct": true,
+      "gold": [
+        [
+          "2025-01-16"
+        ]
+      ],
+      "sql": "SELECT TOP 1 local_date FROM report.hourly_market WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' ORDER BY demand_mwh DESC",
+      "rows": [
+        [
+          "2025-01-16"
+        ]
+      ],
+      "reason": "hourly_market has hourly demand_mwh with local_date, so the single highest hourly value in 2025 gives the date directly."
+    },
+    {
+      "id": 5,
+      "question": "What was the average spot price in March 2026?",
+      "correct": true,
+      "gold": [
+        [
+          41.766460296096895
+        ]
+      ],
+      "sql": "SELECT AVG(h.spot_price_eur_mwh) AS avg_spot_price_eur_mwh FROM report.hourly_market h WHERE h.local_date >= '2026-03-01' AND h.local_date < '2026-04-01'",
+      "rows": [
+        [
+          41.766460296096895
+        ]
+      ],
+      "reason": "Average of hourly spot prices across all hours in March 2026 using the local date range; report.hourly_market holds hourly spot prices. This is a single value."
+    },
+    {
+      "id": 6,
+      "question": "How many hours had a negative spot price in 2025?",
+      "correct": true,
+      "gold": [
+        [
+          556
+        ]
+      ],
+      "sql": "SELECT COUNT(*) AS negative_price_hours FROM report.hourly_market WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' AND spot_price_eur_mwh < 0;",
+      "rows": [
+        [
+          556
+        ]
+      ],
+      "reason": "Counts hourly market rows in 2025 (local dates) where the wholesale spot price is below zero, giving the number of hours with a negative spot price."
+    },
+    {
+      "id": 7,
+      "question": "Which month of 2025 had the lowest average spot price?",
+      "correct": true,
+      "gold": [
+        [
+          5
+        ]
+      ],
+      "sql": "SELECT TOP 1 DATEFROMPARTS(YEAR(local_date), MONTH(local_date), 1) AS month_start, AVG(spot_price_eur_mwh) AS avg_spot_price_eur_mwh FROM report.hourly_market WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' GROUP BY DATEFROMPARTS(YEAR(local_date), MONTH(local_date), 1) ORDER BY AVG(spot_price_eur_mwh) ASC;",
+      "rows": [
+        [
+          "2025-05-01",
+          16.927526881720414
+        ]
+      ],
+      "reason": "Averages the hourly spot price over each month of 2025 from report.hourly_market and returns the month with the lowest average. Each hour carries equal weight, which matches a monthly average of hourly prices."
+    },
+    {
+      "id": 8,
+      "question": "What was total electricity demand in 2024, in MWh?",
+      "correct": true,
+      "gold": [
+        [
+          232915765.82074547
+        ]
+      ],
+      "sql": "SELECT SUM(demand_mwh) AS total_demand_mwh FROM report.daily_summary WHERE local_date >= '2024-01-01' AND local_date < '2025-01-01'",
+      "rows": [
+        [
+          232915765.82074505
+        ]
+      ],
+      "reason": "Total 2024 demand is the sum of daily demand_mwh from report.daily_summary for local dates in 2024. This assumes the table has full coverage for 2024, which the schema alone does not confirm."
+    },
+    {
+      "id": 9,
+      "question": "How much solar generation was there in July 2025, in MWh?",
+      "correct": true,
+      "gold": [
+        [
+          6905554.701999999
+        ]
+      ],
+      "sql": "SELECT SUM(generation_mwh) AS solar_generation_mwh FROM report.daily_generation WHERE source_group = 'Solar' AND local_date >= '2025-07-01' AND local_date < '2025-08-01';",
+      "rows": [
+        [
+          6905554.701999999
+        ]
+      ],
+      "reason": "Solar is the source_group 'Solar', which covers PV plus thermal, so summing generation_mwh over July 2025 from daily_generation gives the total solar MWh for the month."
+    },
+    {
+      "id": 10,
+      "question": "What share of all generation in 2025 was nuclear?",
+      "correct": true,
+      "gold": [
+        [
+          20.01836142962779
+        ]
+      ],
+      "sql": "SELECT SUM(CASE WHEN source_group = 'Nuclear' THEN generation_mwh ELSE 0 END) * 100.0 / SUM(generation_mwh) AS nuclear_share_pct FROM report.daily_generation WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01'",
+      "rows": [
+        [
+          20.01836142962779
+        ]
+      ],
+      "reason": "Computed as total nuclear MWh divided by total generation MWh across all 2025 days, using daily_generation's source_group, rather than averaging daily shares."
+    },
+    {
+      "id": 11,
+      "question": "Which technology generated the most electricity in 2026 so far?",
+      "correct": true,
+      "gold": [
+        [
+          "Solar PV"
+        ]
+      ],
+      "sql": "SELECT TOP 1 technology, SUM(generation_mwh) AS total_generation_mwh FROM report.daily_generation WHERE local_date >= '2026-01-01' AND local_date <= '2026-12-28' GROUP BY technology ORDER BY total_generation_mwh DESC",
+      "rows": [
+        [
+          "Solar PV",
+          59135088.045
+        ]
+      ],
+      "reason": "Summing daily generation_mwh by technology from 2026-01-01 through the latest complete day (2026-12-28) and taking the top technology answers the question directly."
+    },
+    {
+      "id": 12,
+      "question": "What were the top three days by wind share in 2025? Give the dates.",
+      "correct": true,
+      "gold": [
+        [
+          "2025-11-13"
+        ],
+        [
+          "2025-01-27"
+        ],
+        [
+          "2025-11-05"
+        ]
+      ],
+      "sql": "SELECT TOP 3 local_date FROM report.daily_summary WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' ORDER BY wind_share_pct DESC",
+      "rows": [
+        [
+          "2025-11-13"
+        ],
+        [
+          "2025-01-27"
+        ],
+        [
+          "2025-11-05"
+        ]
+      ],
+      "reason": "report.daily_summary has a per-day wind_share_pct, so the top three 2025 days by wind share can be ranked directly from that column."
+    },
+    {
+      "id": 13,
+      "question": "What was the most expensive single hour of 2026 so far, in EUR/MWh?",
+      "correct": true,
+      "gold": [
+        [
+          319.45
+        ]
+      ],
+      "sql": "SELECT TOP 1 ts_local, spot_price_eur_mwh FROM report.hourly_market WHERE local_date >= '2026-01-01' AND local_date <= '2026-12-28' ORDER BY spot_price_eur_mwh DESC;",
+      "rows": [
+        [
+          "2026-10-29 20:00:00",
+          319.45
+        ]
+      ],
+      "reason": "The hourly_market table has spot_price_eur_mwh per local hour, so the most expensive hour is the top spot price from 2026-01-01 through the latest complete day, 2026-12-28."
+    },
+    {
+      "id": 14,
+      "question": "At what hour did demand peak yesterday?",
+      "correct": true,
+      "gold": [
+        [
+          20
+        ]
+      ],
+      "sql": "SELECT peak_hour FROM report.daily_summary WHERE local_date = '2026-12-28';",
+      "rows": [
+        [
+          20
+        ]
+      ],
+      "reason": "report.daily_summary stores peak_hour for each day, and yesterday is 2026-12-28, so a single-row lookup gives the answer."
+    },
+    {
+      "id": 15,
+      "question": "What was the average daily demand on weekends in 2025, in MWh?",
+      "correct": true,
+      "gold": [
+        [
+          584705.607466442
+        ]
+      ],
+      "sql": "SELECT AVG(s.demand_mwh) AS avg_weekend_daily_demand_mwh FROM report.daily_summary s JOIN report.calendar c ON c.local_date = s.local_date WHERE c.year_number = 2025 AND c.is_weekend = 1;",
+      "rows": [
+        [
+          584705.607466442
+        ]
+      ],
+      "reason": "Joins daily_summary to calendar on local_date and averages daily demand_mwh over the 2025 days flagged as weekend (is_weekend = 1)."
+    },
+    {
+      "id": 16,
+      "question": "How did average spot price change from 2024 to 2025, in EUR/MWh?",
+      "correct": false,
+      "gold": [
+        [
+          2.2469944279139256
+        ]
+      ],
+      "sql": "SELECT YEAR(local_date) AS year_number, AVG(spot_price_eur_mwh) AS avg_spot_price_eur_mwh FROM report.hourly_market WHERE local_date >= '2024-01-01' AND local_date < '2026-01-01' GROUP BY YEAR(local_date) ORDER BY year_number;",
+      "rows": [
+        [
+          2024,
+          63.040778688524476
+        ],
+        [
+          2025,
+          65.2877731164384
+        ]
+      ],
+      "reason": "Averages the hourly spot price for 2024 and 2025 separately so the two yearly averages can be compared; the change is the 2025 value minus the 2024 value."
+    },
+    {
+      "id": 17,
+      "question": "What is the model's overall mean absolute percentage error in the 2026 backtest, averaged over all hours?",
+      "correct": true,
+      "gold": [
+        [
+          2.9367342621648134
+        ]
+      ],
+      "sql": "SELECT AVG(model_error_pct) AS model_mape_pct FROM report.hourly_forecast WHERE run_type = 'backtest' AND local_date >= '2026-01-01' AND local_date < '2027-01-01'",
+      "rows": [
+        [
+          2.9367342621648134
+        ]
+      ],
+      "reason": "The question asks for the mean of the hourly absolute percentage error for the model in the 2026 backtest, so averaging model_error_pct over all backtest hours in 2026 gives the MAPE, returned as a single value."
+    },
+    {
+      "id": 18,
+      "question": "On how many days of the 2026 backtest did the model beat the baseline?",
+      "correct": true,
+      "gold": [
+        [
+          270
+        ]
+      ],
+      "sql": "SELECT COUNT(*) AS days_model_beat_baseline FROM report.daily_forecast_error WHERE run_type = 'backtest' AND local_date >= '2026-01-01' AND local_date < '2027-01-01' AND model_error_pct < baseline_error_pct;",
+      "rows": [
+        [
+          270
+        ]
+      ],
+      "reason": "The daily_forecast_error table has one row per day and run_type with both absolute percentage errors, so counting backtest days in 2026 where the model error is lower than the baseline error answers the question. Days with ties or null errors are not counted."
+    },
+    {
+      "id": 19,
+      "question": "What was the forecast error of the model yesterday?",
+      "correct": true,
+      "gold": [
+        [
+          5.527717639498571
+        ]
+      ],
+      "sql": "SELECT local_date, run_type, model_error_pct FROM report.daily_forecast_error WHERE local_date = '2026-12-28';",
+      "rows": [
+        [
+          "2026-12-28",
+          "live",
+          5.527717639498571
+        ]
+      ],
+      "reason": "Yesterday is 2026-12-28, and report.daily_forecast_error has the model's daily error percentage per run_type, so this returns that value directly. If both backtest and live rows exist for that date, both are returned."
+    },
+    {
+      "id": 20,
+      "question": "What was the average temperature on the coldest day of 2025?",
+      "correct": true,
+      "gold": [
+        [
+          5.735833333333332
+        ]
+      ],
+      "sql": "SELECT TOP 1 local_date, avg_temperature_c FROM report.daily_summary WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' ORDER BY avg_temperature_c ASC",
+      "rows": [
+        [
+          "2025-01-15",
+          5.735833333333332
+        ]
+      ],
+      "reason": "The coldest day of 2025 is the day with the lowest average temperature in report.daily_summary, and this query returns that day's average temperature."
+    },
+    {
+      "id": 21,
+      "question": "How many days in 2025 had a renewable share above 70%?",
+      "correct": true,
+      "gold": [
+        [
+          18
+        ]
+      ],
+      "sql": "SELECT COUNT(*) AS days_above_70 FROM report.daily_summary WHERE local_date >= '2025-01-01' AND local_date < '2026-01-01' AND renewable_share_pct > 70",
+      "rows": [
+        [
+          18
+        ]
+      ],
+      "reason": "Counts 2025 days in report.daily_summary where renewable_share_pct exceeds 70; the result is a single value."
+    },
+    {
+      "id": 22,
+      "question": "Show average spot price by hour of day for June 2026.",
+      "correct": true,
+      "gold": [
+        [
+          0,
+          112.46858333333334
+        ],
+        [
+          1,
+          106.43066666666668
+        ],
+        [
+          2,
+          101.8665
+        ],
+        [
+          3,
+          99.27241666666667
+        ],
+        [
+          4,
+          98.2825
+        ],
+        [
+          5,
+          100.88733333333333
+        ],
+        [
+          6,
+          109.14466666666665
+        ],
+        [
+          7,
+          106.67583333333332
+        ],
+        [
+          8,
+          77.32791666666665
+        ],
+        [
+          9,
+          43.23016666666667
+        ],
+        [
+          10,
+          25.651333333333337
+        ],
+        [
+          11,
+          17.668749999999996
+        ],
+        [
+          12,
+          12.927583333333331
+        ],
+        [
+          13,
+          10.29475
+        ],
+        [
+          14,
+          11.528083333333335
+        ],
+        [
+          15,
+          12.162833333333333
+        ],
+        [
+          16,
+          16.60075
+        ],
+        [
+          17,
+          24.104583333333334
+        ],
+        [
+          18,
+          33.68033333333334
+        ],
+        [
+          19,
+          63.151499999999984
+        ],
+        [
+          20,
+          104.25083333333332
+        ],
+        [
+          21,
+          130.49258333333333
+        ],
+        [
+          22,
+          132.44324999999998
+        ],
+        [
+          23,
+          119.6789166666667
+        ]
+      ],
+      "sql": "SELECT local_hour, AVG(spot_price_eur_mwh) AS avg_spot_price_eur_mwh FROM report.hourly_market WHERE local_date >= '2026-06-01' AND local_date < '2026-07-01' GROUP BY local_hour ORDER BY local_hour;",
+      "rows": [
+        [
+          0,
+          112.46858333333334
+        ],
+        [
+          1,
+          106.43066666666668
+        ],
+        [
+          2,
+          101.8665
+        ],
+        [
+          3,
+          99.27241666666667
+        ],
+        [
+          4,
+          98.2825
+        ],
+        [
+          5,
+          100.88733333333333
+        ],
+        [
+          6,
+          109.14466666666665
+        ],
+        [
+          7,
+          106.67583333333332
+        ],
+        [
+          8,
+          77.32791666666665
+        ],
+        [
+          9,
+          43.23016666666667
+        ],
+        [
+          10,
+          25.651333333333337
+        ],
+        [
+          11,
+          17.668749999999996
+        ],
+        [
+          12,
+          12.927583333333331
+        ],
+        [
+          13,
+          10.29475
+        ],
+        [
+          14,
+          11.528083333333335
+        ],
+        [
+          15,
+          12.162833333333333
+        ],
+        [
+          16,
+          16.60075
+        ],
+        [
+          17,
+          24.104583333333334
+        ],
+        [
+          18,
+          33.68033333333334
+        ],
+        [
+          19,
+          63.151499999999984
+        ],
+        [
+          20,
+          104.25083333333332
+        ],
+        [
+          21,
+          130.49258333333333
+        ],
+        [
+          22,
+          132.44324999999998
+        ],
+        [
+          23,
+          119.6789166666667
+        ]
+      ],
+      "reason": "hourly_market holds hourly spot prices with local_hour, so averaging spot_price_eur_mwh per hour for June 2026 answers the question directly."
+    },
+    {
+      "id": 23,
+      "question": "Compare total demand by year for 2024 and 2025.",
+      "correct": true,
+      "gold": [
+        [
+          2024,
+          232915765.82074547
+        ],
+        [
+          2025,
+          236267159.1926497
+        ]
+      ],
+      "sql": "SELECT c.year_number, SUM(s.demand_mwh) AS total_demand_mwh FROM report.daily_summary s JOIN report.calendar c ON c.local_date = s.local_date WHERE c.year_number IN (2024, 2025) GROUP BY c.year_number ORDER BY c.year_number;",
+      "rows": [
+        [
+          2024,
+          232915765.82074502
+        ],
+        [
+          2025,
+          236267159.19265
+        ]
+      ],
+      "reason": "Summing daily demand_mwh from daily_summary for each year, using the calendar table for year_number, covers 2024 and 2025 totals."
+    },
+    {
+      "id": 24,
+      "question": "What was the minimum hourly demand on 28 April 2025, the day of the blackout?",
+      "correct": true,
+      "gold": [
+        [
+          513.641
+        ]
+      ],
+      "sql": "SELECT MIN(demand_mwh) AS min_hourly_demand_mwh FROM report.hourly_market WHERE local_date = '2025-04-28';",
+      "rows": [
+        [
+          513.641
+        ]
+      ],
+      "reason": "The hourly_market table has demand_mwh per local hour, so the minimum hourly demand for 28 April 2025 is the MIN of demand_mwh filtered to that local_date. This returns a single value."
+    },
+    {
+      "id": 25,
+      "question": "¿Qué porcentaje de la generación fue solar en agosto de 2026?",
+      "correct": true,
+      "gold": [
+        [
+          32.8192103386795
+        ]
+      ],
+      "sql": "SELECT 100.0 * SUM(CASE WHEN source_group = 'Solar' THEN generation_mwh ELSE 0 END) / SUM(generation_mwh) AS solar_share_pct FROM report.daily_generation WHERE local_date >= '2026-08-01' AND local_date < '2026-09-01';",
+      "rows": [
+        [
+          32.8192103386795
+        ]
+      ],
+      "reason": "Uses daily_generation with source_group 'Solar' (PV plus thermal). The share is total solar MWh divided by total generation MWh for August 2026, not an average of daily shares."
+    },
+    {
+      "id": 26,
+      "question": "¿Cuál fue el precio medio del mercado spot la semana del 7 de diciembre de 2026?",
+      "correct": true,
+      "gold": [
+        [
+          209.2592708333334
+        ]
+      ],
+      "sql": "SELECT AVG(h.spot_price_eur_mwh) AS avg_spot_price_eur_mwh FROM report.hourly_market AS h WHERE h.local_date >= '2026-12-07' AND h.local_date <= '2026-12-13'",
+      "rows": [
+        [
+          209.2592708333334
+        ]
+      ],
+      "reason": "La semana del 7 de diciembre de 2026 (lunes a domingo) va del 7 al 13 de diciembre. Se calcula la media de los precios spot horarios de esos días, que equivale a la media ponderada por horas."
+    },
+    {
+      "id": 27,
+      "question": "How many days in 2026 had coal generation above zero?",
+      "correct": true,
+      "gold": [
+        [
+          353
+        ]
+      ],
+      "sql": "SELECT COUNT(*) AS days_with_coal FROM (SELECT local_date FROM report.daily_generation WHERE source_group = 'Coal' AND local_date >= '2026-01-01' AND local_date <= '2026-12-28' GROUP BY local_date HAVING SUM(generation_mwh) > 0) t;",
+      "rows": [
+        [
+          353
+        ]
+      ],
+      "reason": "Counts distinct 2026 days (through the latest complete day, 2026-12-28) where total coal generation, summed across coal technologies, is above zero. Returns a single value."
+    },
+    {
+      "id": 28,
+      "question": "What was wind generation at 3 pm yesterday?",
+      "correct": true,
+      "gold": null,
+      "sql": "",
+      "rows": [],
+      "reason": "Wind generation is only available per day in report.daily_generation, not per hour, so the 3 pm value for 2026-12-28 cannot be determined. The hourly tables (hourly_market, hourly_forecast) contain demand, price, temperature and forecast data but no wind output."
+    },
+    {
+      "id": 29,
+      "question": "How much electricity did Portugal use last month?",
+      "correct": true,
+      "gold": null,
+      "sql": "",
+      "rows": [],
+      "reason": "The dataset covers mainland Spain only and has no Portugal data, so Portuguese consumption cannot be answered."
+    },
+    {
+      "id": 30,
+      "question": "What will the spot price be next week?",
+      "correct": true,
+      "gold": null,
+      "sql": "",
+      "rows": [],
+      "reason": "The tables only contain historical observations up to the latest complete day (2026-12-28) and the forecast tables cover demand/load, not spot prices. There is no forecast of spot prices for next week, so this cannot be answered from the dataset."
+    }
+  ]
+}

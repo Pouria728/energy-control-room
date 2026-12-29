@@ -7,6 +7,7 @@
 - **2.93% error** when forecasting tomorrow's hourly electricity demand in mainland Spain, against 5.11% for "same hour last week". Tested on 8,688 hours of 2026 the model had never seen.
 - **756 suspicious hours found and adjusted**: from November 2024 to November 2026, one hour of the night looks overstated in the public API, often by more than half. [What we saw, and our evidence](docs/data_quality.md).
 - **26,232 hours** of demand since January 2024, extended every morning, with 29 automatic quality tests between the raw data and the dashboard.
+- **29 of 30 questions answered correctly** by the assistant that turns plain questions into database queries.
 
 ![Power BI dashboard for the week of 21 December 2026](docs/dashboard.png)
 
@@ -39,7 +40,11 @@ Full figures: [docs/model_results.json](docs/model_results.json).
 
 Ask "What share of yesterday's power came from wind?" and get a sentence, a chart, and the query that produced it. Claude writes the SQL. The database runs it as a user that can only read the report tables.
 
-**Accuracy: not measured yet.** The 30 questions and their reference answers are in [eval/](eval/questions.json). Three of them cannot be answered from the data, and the right reply is to say so. Running the evaluation needs Claude API access.
+**Accuracy: 29 of 30 questions (96.7%)**, measured on 29 December 2026 with Claude Haiku 5.5, in one run. [All answers and queries](eval/results.json) are kept.
+
+- **The miss:** asked how the average price changed from 2024 to 2025, it returned both yearly averages but not the difference. The scoring is strict, so this counts as wrong.
+- **Three trick questions** cannot be answered from the data, such as next week's price. It declined all three.
+- **Limits of this test:** 30 [questions](eval/questions.json) written by the project's author is a small sample, and it checks the query's result, not the wording of the sentence built from it.
 
 ## How it works
 
