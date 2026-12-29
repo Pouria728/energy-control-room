@@ -30,7 +30,14 @@ const hoursOf = n => Array.from({length: n}, (_, i) => n === 23 && i > 1 ? i + 1
 const best = (values, sign) => values.reduce((k, v, i) => v != null && (k < 0 || sign * v > sign * values[k]) ? i : k, -1);
 
 // ---- charts: Apache ECharts in Tabler's colours ----
-const color = name => getComputedStyle(document.documentElement).getPropertyValue("--tblr-" + name).trim();
+// Tabler writes its colours as oklch(), which ECharts cannot read: it would drop a line or bar when the pointer
+// is over it. Painting one pixel turns any colour into plain rgba().
+const probe = document.body.appendChild(document.createElement("i")), pixel = new OffscreenCanvas(1, 1).getContext("2d", {willReadFrequently: true});
+probe.hidden = true;
+function color(name) {
+  probe.style.color = `var(--tblr-${name})`; pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = getComputedStyle(probe).color; pixel.fillRect(0, 0, 1, 1);
+  const [r, g, b, a] = pixel.getImageData(0, 0, 1, 1).data; return `rgba(${r},${g},${b},${+(a / 255).toFixed(3)})`;
+}
 const resizer = new ResizeObserver(list => list.forEach(e => echarts.getInstanceByDom(e.target)?.resize()));
 function canvas(box) {
   const old = echarts.getInstanceByDom(box); if (old) return old;
@@ -38,7 +45,7 @@ function canvas(box) {
 }
 const tooltip = () => ({backgroundColor: color("bg-surface"), borderColor: color("border-color"), textStyle: {color: color("body-color"), fontFamily: "inherit", fontSize: 13}, confine: true});
 function chart(box, {kind, labels, tips = labels, series, unit = "", digits = 0, zero = true, open, ticks, small, label}) {
-  const c = canvas(box), soft = color("secondary-color") || color("secondary"), many = series.length > 1, format = v => v == null ? "–" : num(v, digits) + unit;
+  const c = canvas(box), soft = color("secondary"), many = series.length > 1, format = v => v == null ? "–" : num(v, digits) + unit;
   c.setOption({
     animationDuration: 300, textStyle: {fontFamily: getComputedStyle(document.body).fontFamily},
     aria: {enabled: true, label: {description: label}},
@@ -52,7 +59,7 @@ function chart(box, {kind, labels, tips = labels, series, unit = "", digits = 0,
       name: s.name, type: kind === "line" ? "line" : "bar", stack: kind === "stack" ? "all" : null, color: color(s.color), barMaxWidth: 48, barCategoryGap: "22%",
       data: s.colors ? s.values.map((v, i) => ({value: v, itemStyle: {color: color(s.colors[i])}})) : s.values,
       itemStyle: {borderRadius: kind === "bar" ? [3, 3, 0, 0] : 0}, showSymbol: false, symbolSize: 7,
-      lineStyle: {width: 2, type: s.dash ? "dashed" : "solid"}, areaStyle: kind === "line" && !many ? {opacity: .12} : null, emphasis: {focus: many ? "series" : "none"},
+      lineStyle: {width: 2, type: s.dash ? "dashed" : "solid"}, areaStyle: kind === "line" && !many ? {opacity: .12} : null,
     })),
   }, true);
   const z = c.getZr(); z.off("click");
