@@ -83,7 +83,7 @@ dbt build --project-dir dbt --profiles-dir dbt
 python -m ecr.forecast --backtest
 python -m ecr.daily                    # the full morning run
 python -m ecr.service                  # the site with live data and a working assistant, http://127.0.0.1:8765
-python -m ecr.export                   # refresh the data the public site shows (docs/site_data.json)
+python -m ecr.export                   # refresh the data the public site shows; the daily run does it when ECR_PUBLISH=1
 ```
 
 The assistant and its evaluation call the Claude API: `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. Then run `python -m eval.run_eval`. The default model is Claude Haiku 5.5, the cheapest current one; set `ECR_MODEL` to try another.

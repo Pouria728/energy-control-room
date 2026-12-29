@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.first.outputs.page_url || steps.second.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -25,5 +25,11 @@ jobs:
       - run: pip install markdown==3.11.5
       - run: python site/build.py
       - uses: actions/upload-pages-artifact@v5
-      - id: deploy
+      - id: first
+        uses: actions/deploy-pages@v5
+        continue-on-error: true # GitHub sometimes cannot find the upload for a moment
+      - if: steps.first.outcome == 'failure'
+        run: sleep 30
+      - id: second
+        if: steps.first.outcome == 'failure'
         uses: actions/deploy-pages@v5

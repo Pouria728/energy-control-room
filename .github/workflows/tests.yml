@@ -1,6 +1,7 @@
 name: tests
 on:
   push:
+    paths-ignore: [docs/site_data.json] # the daily data update; the pages workflow builds the site from it
   pull_request:
 permissions:
   contents: read

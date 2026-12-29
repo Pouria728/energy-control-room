@@ -1,4 +1,4 @@
-"""The whole morning run: download, clean and test, forecast, check for unusual values.
+"""The whole morning run: download, clean and test, forecast, check for unusual values, update the public site.
 
   python -m ecr.daily
 """
@@ -7,7 +7,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import alerts, config, db, forecast, ingest
+from . import alerts, config, db, forecast, ingest, publish
 
 
 def dbt(*args):
@@ -33,6 +33,8 @@ def run():
     if not failed:  # never forecast from data that failed its tests
         forecast.live()
         problems += dbt("--select", "hourly_forecast+")
+    if not problems:  # the public site only ever gets data that passed
+        problems += publish.run()
     return {"ok": not problems, "problems": problems, **alerts.summary(problems)}
 
 
