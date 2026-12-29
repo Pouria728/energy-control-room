@@ -103,7 +103,7 @@ Without SQL Server, `python -m pytest` still runs the leak, error and query-pars
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The data belongs to its sources.
+The code is under the [MIT licence](LICENSE). The data belongs to its sources. The site is built with [Tabler](https://github.com/tabler/tabler) and Tabler Icons (MIT) and [Apache ECharts](https://github.com/apache/echarts) (Apache-2.0).
 
 ## Data sources
 

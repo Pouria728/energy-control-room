@@ -1,11 +1,20 @@
 "use strict";
 {
-const $ = id => document.getElementById(id), css = name => `var(--${name})`;
+const $ = id => document.getElementById(id);
 const MIX = ["Wind", "Solar", "Hydro", "Nuclear", "Gas", "Other"];
+const COLORS = {Wind: "blue", Solar: "orange", Hydro: "teal", Nuclear: "yellow", Gas: "pink", Other: "gray-400"};
+const ICONS = {Wind: "wind", Solar: "solar-panel", Hydro: "droplet", Nuclear: "atom", Gas: "flame", Other: "bolt"};
 const RENEWABLE = ["Wind", "Solar", "Hydro", "Other renewable"];
+const VIEWS = [["home", "Home", "home"], ["explore", "Explore", "chart-histogram"], ["forecast", "Forecast", "trending-up"], ["ask", "Ask", "message-chatbot"], ["about", "How it works", "info-circle"]];
 let D, at, last;                       // data, day -> position, position of the latest complete day
 
-// ---- small helpers ----
+// ---- text and dates ----
+class Safe { constructor(text) { this.text = text; } toString() { return this.text; } }
+const esc = v => v instanceof Safe ? v.text : Array.isArray(v) ? v.map(esc).join("") : String(v ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+// Everything put into html`...` is escaped, unless it is itself html`...`.
+const html = (parts, ...values) => new Safe(parts.reduce((t, p, i) => t + esc(values[i - 1]) + p));
+const put = (id, content) => { $(id).innerHTML = esc(content); };
+const icon = (name, extra = "") => html`<svg class="icon ${extra}" aria-hidden="true"><use href="icons.svg#${name}"/></svg>`;
 const sum = a => a.reduce((t, v) => t + v, 0);
 const mean = a => { const k = a.filter(v => v != null); return k.length ? sum(k) / k.length : null; };
 const num = (v, digits = 0) => v == null ? "–" : v.toLocaleString("en-GB", {minimumFractionDigits: digits, maximumFractionDigits: digits});
@@ -18,104 +27,62 @@ const shift = (day, n) => new Date(utc(day).getTime() + n * 864e5).toISOString()
 const clock = h => String(h).padStart(2, "0") + ":00";
 // Local hours of a day: 23 of them in March when clocks go forward, 25 in October when they go back.
 const hoursOf = n => Array.from({length: n}, (_, i) => n === 23 && i > 1 ? i + 1 : n === 25 && i > 2 ? i - 1 : i);
-const node = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
-const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const best = (values, sign) => values.reduce((k, v, i) => v != null && (k < 0 || sign * v > sign * values[k]) ? i : k, -1);
 
-// ---- one chart function: lines, bars or stacked bars ----
-const drawings = new Map();
-const observer = new ResizeObserver(entries => entries.forEach(e => {
-  const d = drawings.get(e.target), w = Math.round(e.contentRect.width);
-  if (d && w && w !== d.width) { d.width = w; d.draw(); }
-}));
-function chart(box, options) {
-  const d = {width: box.clientWidth, draw: () => paint(box, options, d.width)};
-  drawings.set(box, d); observer.observe(box);
-  if (d.width) d.draw();
+// ---- charts: Apache ECharts in Tabler's colours ----
+const color = name => getComputedStyle(document.documentElement).getPropertyValue("--tblr-" + name).trim();
+const resizer = new ResizeObserver(list => list.forEach(e => echarts.getInstanceByDom(e.target)?.resize()));
+function canvas(box) {
+  const old = echarts.getInstanceByDom(box); if (old) return old;
+  resizer.observe(box); return echarts.init(box, null, {renderer: "svg"});
 }
-function steps(lo, hi, count) {
-  const raw = (hi - lo || 1) / count, p = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].find(m => m * p >= raw) * p, out = [];
-  for (let v = Math.floor(lo / step) * step; ; v += step) { out.push(+v.toPrecision(10)); if (v >= hi - step * 1e-6) return out; }
+const tooltip = () => ({backgroundColor: color("bg-surface"), borderColor: color("border-color"), textStyle: {color: color("body-color"), fontFamily: "inherit", fontSize: 13}, confine: true});
+function chart(box, {kind, labels, tips = labels, series, unit = "", digits = 0, zero = true, open, ticks, small, label}) {
+  const c = canvas(box), soft = color("secondary-color") || color("secondary"), many = series.length > 1, format = v => v == null ? "–" : num(v, digits) + unit;
+  c.setOption({
+    animationDuration: 300, textStyle: {fontFamily: getComputedStyle(document.body).fontFamily},
+    aria: {enabled: true, label: {description: label}},
+    grid: small ? {left: 0, right: 0, top: 4, bottom: 0} : {left: 4, right: 8, top: many ? 40 : 12, bottom: 4, containLabel: true},
+    legend: many ? {top: 0, left: 0, icon: "circle", itemWidth: 9, itemHeight: 9, itemGap: 16, textStyle: {color: color("body-color")}, data: series.map(s => s.name)} : {show: false},
+    tooltip: {trigger: "axis", axisPointer: {type: kind === "line" ? "line" : "shadow"}, valueFormatter: format, ...tooltip()},
+    xAxis: {type: "category", data: tips, show: !small, boundaryGap: kind !== "line", axisLine: {lineStyle: {color: color("border-color")}}, axisTick: {show: false},
+      axisLabel: {color: soft, hideOverlap: true, formatter: (_, i) => labels[i], ...(ticks && {interval: i => ticks.includes(i)})}},
+    yAxis: {type: "value", show: !small, scale: !zero, splitNumber: 4, axisLabel: {color: soft, formatter: v => v.toLocaleString("en-GB")}, splitLine: {lineStyle: {color: color("border-color"), type: "dashed"}}},
+    series: series.map(s => ({
+      name: s.name, type: kind === "line" ? "line" : "bar", stack: kind === "stack" ? "all" : null, color: color(s.color), barMaxWidth: 48, barCategoryGap: "22%",
+      data: s.colors ? s.values.map((v, i) => ({value: v, itemStyle: {color: color(s.colors[i])}})) : s.values,
+      itemStyle: {borderRadius: kind === "bar" ? [3, 3, 0, 0] : 0}, showSymbol: false, symbolSize: 7,
+      lineStyle: {width: 2, type: s.dash ? "dashed" : "solid"}, areaStyle: kind === "line" && !many ? {opacity: .12} : null, emphasis: {focus: many ? "series" : "none"},
+    })),
+  }, true);
+  const z = c.getZr(); z.off("click");
+  if (open) z.on("click", e => { if (c.containPixel("grid", [e.offsetX, e.offsetY])) open(c.convertFromPixel({gridIndex: 0}, [e.offsetX, e.offsetY])[0]); });
 }
-function paint(box, o, W) {
-  const {series, kind, labels, tips = labels, unit = "", digits = 0, zero = true} = o, n = labels.length, H = o.height || 300;
-  const all = kind === "stack" ? labels.map((_, i) => sum(series.map(s => s.values[i] || 0))) : series.flatMap(s => s.values).filter(v => v != null);
-  if (!all.length) return box.replaceChildren(node("p", {textContent: "No data for this period."}));
-  const ticks = steps(zero ? Math.min(0, ...all) : Math.min(...all), Math.max(...all, zero ? 1e-9 : -Infinity), 4);
-  const lo = ticks[0], hi = ticks.at(-1), places = Math.max(0, ...ticks.map(t => (String(t).split(".")[1] || "").length));
-  const L = 14 + 7.5 * Math.max(...ticks.map(t => num(t, places).length)), T = o.marks ? 26 : 10, B = 28, step = (W - L) / n;
-  const x = i => L + (i + .5) * step, y = v => T + (hi - v) / (hi - lo) * (H - T - B);
-  const s = svg("svg", {viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": o.label});
-  for (const t of ticks) s.append(svg("line", {x1: L, x2: W, y1: y(t), y2: y(t), stroke: css(t === 0 ? "soft" : "grid")}),
-    svg("text", {x: L - 8, y: y(t) + 4, "text-anchor": "end"}, num(t, places)));
-  const wide = Math.max(...labels.map(l => l.length)) * 7.5 + 14, every = Math.max(1, Math.ceil(wide / step));
-  const shown = o.ticks || labels.map((_, i) => i).filter(i => i % every === 0), room = o.ticks ? Math.ceil(wide / ((W - L) / o.ticks.length)) : 1;
-  shown.filter((_, k) => k % room === 0).forEach(i => {
-    const half = labels[i].length * 3.6;
-    s.append(svg("text", {x: Math.min(Math.max(x(i), half), W - half), y: H - 6, "text-anchor": "middle"}, labels[i]));
-  });
-  if (kind === "line") for (const one of series) {
-    let path = "", pen = "M";
-    one.values.forEach((v, i) => { if (v == null) pen = "M"; else { path += pen + x(i).toFixed(1) + " " + y(v).toFixed(1); pen = "L"; } });
-    s.append(svg("path", {d: path, fill: "none", stroke: one.color, "stroke-width": one.dash ? 2 : 2.5, "stroke-linejoin": "round", ...(one.dash && {"stroke-dasharray": "5 5"})}));
-  } else {
-    const w = Math.max(1, Math.min(step - (step > 6 ? 2 : .5), 64));
-    for (let i = 0; i < n; i++) {
-      let base = 0;
-      for (const one of series) {
-        const v = one.values[i]; if (!v) continue;
-        const top = Math.min(y(base + v), y(base)), h = Math.abs(y(base + v) - y(base));
-        s.append(svg("rect", {x: x(i) - w / 2, width: w, y: top, height: Math.max(.5, h - (kind === "stack" && h > 4 ? 1.5 : 0)), rx: kind === "bar" && w > 6 ? 3 : 0, fill: one.colors ? one.colors[i] : one.color}));
-        if (kind === "stack") base += v;
-      }
-    }
-  }
-  for (const m of o.marks || []) {
-    const half = m.text.length * 4;
-    s.append(svg("text", {class: "mark", x: Math.min(Math.max(x(m.i), L + half), W - half), y: y(m.v) - 9, "text-anchor": "middle"}, m.text));
-  }
-  const cursor = svg("line", {y1: T, y2: H - B, stroke: css("soft"), visibility: "hidden"});
-  const hit = svg("rect", {x: L, y: 0, width: W - L, height: H, fill: "transparent"});
-  if (kind === "line") s.append(cursor);
-  s.append(hit);
-  const spot = e => Math.max(0, Math.min(n - 1, Math.floor((e.clientX - s.getBoundingClientRect().left - L) / step)));
-  hit.onpointermove = hit.onpointerdown = e => {
-    const i = spot(e), tip = $("tip");
-    cursor.setAttribute("x1", x(i)); cursor.setAttribute("x2", x(i)); cursor.setAttribute("visibility", "visible");
-    const rows = (kind === "stack" ? [...series].reverse() : series).filter(q => q.values[i] != null)
-      .map(q => node("span", {}, q.name, node("em", {textContent: num(q.values[i], digits) + unit, style: "font-style:normal"})));
-    tip.replaceChildren(node("b", {textContent: tips[i]}), ...rows, ...(o.open ? [node("small", {textContent: "Click to open this day"})] : []));
-    tip.hidden = false;
-    const r = tip.getBoundingClientRect();
-    tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, e.clientX + 16)) + "px";
-    tip.style.top = Math.max(8, e.clientY - r.height - 14) + "px";
-  };
-  hit.onpointerleave = hit.onpointercancel = () => { $("tip").hidden = true; cursor.setAttribute("visibility", "hidden"); };
-  if (o.open) { hit.style.cursor = "pointer"; hit.onclick = e => { $("tip").hidden = true; o.open(spot(e)); }; }
-  const parts = [];
-  if (series.length > 1) parts.push(node("div", {className: "legend"}, ...series.map(q => {
-    const key = node("i", {className: kind === "line" ? "l" + (q.dash ? " d" : "") : ""});
-    key.style[kind === "line" ? "borderTopColor" : "background"] = q.color;
-    return node("span", {}, key, q.name);
-  })));
-  box.replaceChildren(...parts, s);
-  const details = box.nextElementSibling;
-  if (details?.matches("details.table")) {
-    const fill = () => { while (details.children.length > 1) details.lastChild.remove();
-      if (details.open) details.append(table(["", ...series.map(q => q.name + (unit ? ` (${unit.trim()})` : ""))], tips.map((t, i) => [t, ...series.map(q => num(q.values[i], digits))]))); };
-    details.ontoggle = fill; fill();
-  }
+function donut(box, parts, label) {
+  canvas(box).setOption({aria: {enabled: true, label: {description: label}}, textStyle: {fontFamily: getComputedStyle(document.body).fontFamily},
+    tooltip: {trigger: "item", valueFormatter: v => num(v) + "%", ...tooltip()},
+    legend: {bottom: 0, icon: "circle", itemWidth: 9, itemHeight: 9, itemGap: 12, textStyle: {color: color("body-color")}},
+    series: [{type: "pie", radius: ["48%", "72%"], center: ["50%", "40%"], label: {show: false}, itemStyle: {borderColor: color("bg-surface"), borderWidth: 2, borderRadius: 4},
+      data: parts.map(([name, value]) => ({name, value, itemStyle: {color: color(COLORS[name])}}))}]}, true);
 }
-function table(head, rows) {
-  const line = (cells, tag) => node("tr", {}, ...cells.map(c => node(tag, {textContent: c})));
-  return node("div", {className: "scroll", tabIndex: 0}, node("table", {}, node("thead", {}, line(head, "th")), node("tbody", {}, ...rows.map(r => line(r, "td")))));
+
+// ---- pieces of Tabler markup used more than once ----
+const bar = (value, tone, text) => html`<div class="row align-items-center g-2"><div class="col-auto" style="min-width:3.2rem">${text}</div><div class="col"><div class="progress progress-sm"><div class="progress-bar bg-${tone}" style="width:${Math.max(0, Math.min(100, value))}%"></div></div></div></div>`;
+// `good` says which direction is welcome: 1 up, -1 down, 0 neither.
+function change(now, before, good, points) {
+  if (before == null || !points && before <= 1) return "";
+  const d = points ? now - before : 100 * (now / before - 1); if (Math.abs(d) < .5) return html`<span class="text-secondary">no change</span>`;
+  return html`<span class="text-${!good ? "secondary" : d * good > 0 ? "green" : "red"} d-inline-flex align-items-center lh-1">${d > 0 ? "+" : "−"}${num(Math.abs(d))}${points ? " pts" : "%"} ${icon(d > 0 ? "trending-up" : "trending-down", "ms-1 icon-2")}</span>`;
 }
-function choices(box, items, pick) {
-  box.replaceChildren(...items.map(([key, text]) => {
-    const b = node("button", {type: "button", textContent: text, onclick: () => pick(key)}); b.dataset.key = key; return b;
-  }));
+const stat = (title, value, trend, note, id) => html`<div class="card-body"><div class="subheader">${title}</div><div class="d-flex align-items-baseline"><div class="h1 mb-0 me-2">${value}</div><div class="me-auto">${trend}</div></div><div class="text-secondary mt-1">${note}</div></div>${id ? html`<div id="${id}" class="chart-sm mt-auto"></div>` : ""}`;
+const small = (name, tone, title, note) => html`<div class="col-sm-6 col-lg-3"><div class="card card-sm"><div class="card-body"><div class="row align-items-center"><div class="col-auto"><span class="bg-${tone} text-white avatar avatar-square">${icon(name)}</span></div><div class="col"><div class="fw-medium">${title}</div><div class="text-secondary">${note}</div></div></div></div></div></div>`;
+const entry = (name, tone, title, text, href) => { const inside = html`<div class="row align-items-center"><div class="col-auto"><span class="avatar bg-${tone}-lt">${icon(name)}</span></div><div class="col"><div class="fw-medium">${title}</div><div class="text-secondary">${text}</div></div>${href ? html`<div class="col-auto text-secondary">${icon("chevron-right")}</div>` : ""}</div>`;
+  return href ? html`<a class="list-group-item list-group-item-action" href="${href}">${inside}</a>` : html`<div class="list-group-item">${inside}</div>`; };
+function segments(id, items, pick) {
+  put(id, items.map(([key, text]) => html`<button type="button" class="nav-link" data-key="${key}">${text}</button>`));
+  $(id).querySelectorAll("button").forEach(b => { b.onclick = () => pick(b.dataset.key); });
 }
-const press = (box, key) => box.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.key === key));
+const press = (id, key) => $(id).querySelectorAll("[data-key]").forEach(b => { b.classList.toggle("active", b.dataset.key === key); b.setAttribute("aria-pressed", b.dataset.key === key); });
 
 // ---- figures for a range of days (positions a to b) ----
 function figures(a, b) {
@@ -127,40 +94,50 @@ function figures(a, b) {
   demand.forEach((day, k) => day.forEach((v, i) => { if (v > peak.v) Object.assign(peak, {v, day: D.days[a + k], hour: hoursOf(day.length)[i]}); }));
   return {gen, total, peak, price: mean(prices), use: sum(demand.flat()) / 1000, renewable: 100 * sum(RENEWABLE.map(g => gen[g] || 0)) / total, hours: byHour.map(mean)};
 }
-const share = f => MIX.map(m => [m, 100 * (m === "Other" ? f.total - sum(MIX.slice(0, 5).map(g => f.gen[g] || 0)) : f.gen[m] || 0) / f.total]);
 const group = (m, i) => m === "Other" ? sum(Object.keys(D.generation).filter(g => !MIX.includes(g)).map(g => D.generation[g][i])) : D.generation[m]?.[i] || 0;
-const best = (values, sign) => values.reduce((k, v, i) => v != null && (k < 0 || sign * v > sign * values[k]) ? i : k, -1);
+const amount = (f, m) => m === "Other" ? f.total - sum(MIX.slice(0, 5).map(g => f.gen[g] || 0)) : f.gen[m] || 0;
+const share = f => MIX.map(m => [m, 100 * amount(f, m) / f.total]);
+const top = f => share(f).slice(0, 5).sort((p, q) => q[1] - p[1])[0];
+const cents = v => num(v / 10, 1) + "¢";
 
 // ---- home ----
 function home() {
   const day = D.days[last], price = D.price[last], hours = hoursOf(price.length), low = best(price, -1), high = best(price, 1);
-  const f = figures(last, last), usual = figures(Math.max(0, last - 30), last - 1), cents = v => num(v / 10, 1) + "¢";
-  $("hero-title").textContent = `Power was cheapest at ${clock(hours[low])}`;
-  $("hero-note").textContent = `Wholesale price in each hour of ${long(day)}, cents per kilowatt-hour`;
-  chart($("hero-chart"), {kind: "bar", height: 330, labels: hours.map(clock), digits: 1, unit: " ¢/kWh", label: "Wholesale price by hour on the latest day",
-    series: [{name: "Price", values: price.map(v => v / 10), colors: price.map((_, i) => css(i === low ? "Hydro" : i === high ? "brick" : "Other"))}],
-    marks: [{i: low, v: Math.max(0, price[low] / 10), text: cents(price[low])}, {i: high, v: price[high] / 10, text: cents(price[high])}]});
-  const word = (now, before, up, down) => now > before * 1.1 ? up : now < before * .9 ? down : "About the same as usual";
-  const top = share(f).slice(0, 5).sort((p, q) => q[1] - p[1])[0];
-  const fact = (big, title, text) => node("div", {}, node("strong", {textContent: big}), node("p", {className: "word", textContent: title}), node("p", {textContent: text}));
-  $("glance-title").textContent = `${when(day, {weekday: "long", day: "numeric", month: "long"})} at a glance`;
-  $("glance").replaceChildren(
-    fact(cents(f.price), word(f.price, usual.price, "More expensive than usual", "Cheaper than usual"), `Average wholesale price of one kilowatt-hour, about one washing-machine load. The 30 days before averaged ${cents(usual.price)}.`),
-    fact(num(f.renewable) + "%", word(f.renewable, usual.renewable, "Greener than usual", "Less green than usual"), `Share from wind, sun, water and other renewables. ${top[0]} made the most, with ${num(top[1])}%.`),
-    fact(clock(f.peak.hour), "The busiest hour", `The country drew ${num(f.peak.v / 1000, 1)} gigawatts, roughly the output of ${num(f.peak.v / 1000)} large nuclear reactors.`));
+  const f = figures(last, last), first = Math.max(0, last - 30), usual = figures(first, last - 1), recent = D.days.slice(first, last + 1), biggest = top(f);
+  const next = fcDays.at(-1), plan = D.forecast[next].model, peak = best(plan, 1);
+  const word = (now, before, up, down) => now > before * 1.1 ? up : now < before * .9 ? down : "about the same as usual";
+  put("welcome", html`<h2 class="h2">Power was ${word(f.price, usual.price, "more expensive than usual", "cheaper than usual")}</h2>
+    <p class="text-secondary">See what electricity cost, what produced it and how much Spain used, for any day since January 2024.</p>
+    <div class="mt-auto"><div class="subheader">Latest day</div><div class="h3">${when(day, {weekday: "long", day: "numeric", month: "long"})}</div>
+    <div class="btn-list"><a class="btn btn-primary" href="#explore">Explore</a><a class="btn" href="#ask">Ask a question</a></div></div>`);
+  donut($("home-mix"), share(f), "Share of each source on the latest day");
+  put("home-price", stat("Average price", cents(f.price), change(f.price, usual.price, -1), `per kWh, about one wash. The 30 days before: ${cents(usual.price)}`, "spark-price"));
+  put("home-green", stat("From renewables", num(f.renewable) + "%", change(f.renewable, usual.renewable, 1, true), `of all power. The 30 days before: ${num(usual.renewable)}%`, "spark-green"));
+  const spark = (id, values, tone, unit, digits) => chart($(id), {kind: "line", small: true, labels: recent.map(full), unit, digits, label: "The last 31 days", series: [{name: "Daily average", color: tone, values}]});
+  spark("spark-price", recent.map((_, i) => mean(D.price[first + i]) / 10), "blue", "¢", 1);
+  spark("spark-green", recent.map((_, i) => figures(first + i, first + i).renewable), "green", "%", 0);
+  put("home-small", [small("coin", "teal", `Cheapest at ${clock(hours[low])}`, cents(price[low]) + " per kWh"), small("clock", "red", `Dearest at ${clock(hours[high])}`, cents(price[high]) + " per kWh"),
+    small(ICONS[biggest[0]], COLORS[biggest[0]], `${biggest[0]} led with ${num(biggest[1])}%`, "Largest source of power"), small("trending-up", "purple", `Next peak: ${clock(hoursOf(plan.length)[peak])}`, `${brief(next)}, about ${num(plan[peak] / 1000, 1)} GW`)]);
+  $("hours-day-title").textContent = "Price hour by hour"; $("hours-day-note").textContent = `${long(day)}, cents per kilowatt-hour`;
+  chart($("hours-day"), {kind: "bar", labels: hours.map(clock), digits: 1, unit: "¢", label: "Wholesale price by hour on the latest day",
+    series: [{name: "Price", color: "blue", values: price.map(v => v / 10), colors: price.map((_, i) => i === low ? "teal" : i === high ? "red" : "blue")}]});
+  put("uses", [entry("receipt", "teal", "You pay an electricity bill", "See which hours tend to be cheap, and what wind and sun do to the price.", "#explore"),
+    entry("building-factory-2", "blue", "You work with energy", "Suppliers, factories and grid operators plan around tomorrow’s demand.", "#forecast"),
+    entry("code", "purple", "You work with data", "Follow the path from public data to tests, a forecast and an assistant.", "#about"),
+    entry("message-chatbot", "orange", "You just have a question", "See how the assistant answers, and check its query.", "#ask")]);
 }
 
 // ---- explore ----
-let range = [0, 0], metric = "price";
-const PRESETS = {1: "Latest day", 7: "Last 7 days", 30: "Last 30 days", 365: "Last 12 months", all: "Everything"};
+let range = [0, 0], metric = "price", page = 0;
+const PRESETS = {1: "Latest day", 7: "7 days", 30: "30 days", 365: "12 months", all: "Everything"};
 const METRICS = {
-  price: {name: "Price", title: "Wholesale price", unit: " €/MWh", digits: 0, hourly: i => D.price[i], daily: i => mean(D.price[i])},
-  use: {name: "Demand", title: "How much power was used", unit: " GW", digits: 1, hourly: i => D.demand[i].map(v => v / 1000), daily: i => mean(D.demand[i]) / 1000},
-  green: {name: "Renewables", title: "Share from renewables", unit: "%", digits: 0, daily: i => figures(i, i).renewable},
-  heat: {name: "Temperature", title: "Average temperature", unit: " °C", digits: 1, daily: i => D.temperature[i]},
+  price: {name: "Price", title: "Wholesale price", unit: " €/MWh", digits: 0, color: "blue", hourly: i => D.price[i], daily: i => mean(D.price[i])},
+  use: {name: "Demand", title: "How much power was used", unit: " GW", digits: 1, color: "purple", hourly: i => D.demand[i].map(v => v / 1000), daily: i => mean(D.demand[i]) / 1000},
+  green: {name: "Renewables", title: "Share from renewables", unit: "%", digits: 0, color: "green", daily: i => figures(i, i).renewable},
+  heat: {name: "Temperature", title: "Average temperature", unit: " °C", digits: 1, color: "orange", daily: i => D.temperature[i]},
 };
 const go = (a, b) => { location.hash = `explore/${D.days[a]}/${D.days[b]}`; };
-const preset = key => go(key === "all" ? 0 : Math.max(0, last - key + 1), last);
+const start0 = key => key === "all" ? 0 : Math.max(0, last - key + 1);
 // Join days into weeks or months when there are too many to draw one by one.
 function buckets(a, b, size) {
   const out = [];
@@ -172,114 +149,128 @@ function buckets(a, b, size) {
   return out;
 }
 function explore(a, b) {
+  if (a !== range[0] || b !== range[1]) page = 0;
   range = [a, b];
-  const n = b - a + 1, f = figures(a, b), before = a - n >= 0 ? figures(a - n, a - 1) : null;
-  const period = n === 1 ? long(D.days[a]) : `${full(D.days[a])} to ${full(D.days[b])}`;
-  $("from").value = D.days[a]; $("to").value = D.days[b];
-  $("earlier").disabled = a === 0; $("later").disabled = b === last;
-  press($("presets"), Object.keys(PRESETS).find(k => b === last && a === (k === "all" ? 0 : Math.max(0, last - k + 1))));
-  const prior = n === 1 ? "the day before" : `the ${n} days before`, change = before && 100 * (f.price / before.price - 1);
-  const top = share(f).slice(0, 5).sort((p, q) => q[1] - p[1])[0];
-  $("finding").textContent = (change == null || before.price <= 1 ? `Power cost ${num(f.price)} €/MWh on average. ` :
-    Math.abs(change) < 3 ? `Power cost about the same as ${prior}. ` : change > 100 ? `Power cost ${num(f.price / before.price, 1)} times as much as ${prior}. ` :
-    `Power was ${num(Math.abs(change))}% ${change < 0 ? "cheaper" : "more expensive"} than ${prior}. `) +
-    `${top[0]} was the largest source, with ${num(top[1])}% of the total.`;
-  const tile = (name, value, note) => node("div", {}, node("span", {textContent: name}), node("strong", {textContent: value}), node("small", {textContent: note}));
-  const was = text => before ? `${text} ${prior}` : "No earlier period to compare";
-  $("tiles").replaceChildren(
-    tile("Average price", num(f.price) + " €/MWh", was(`${num(before?.price)} in`)),
-    tile("From renewables", num(f.renewable) + "%", was(`${num(before?.renewable)}% in`)),
-    tile(n === 1 ? "Electricity used" : "Used per day", num(f.use / n) + " GWh", was(`${num(before?.use / n)} in`)),
-    tile("Busiest hour", num(f.peak.v / 1000, 1) + " GW", `${(n > 300 ? full : brief)(f.peak.day)} at ${clock(f.peak.hour)}`));
+  const n = b - a + 1, f = figures(a, b), before = a - n >= 0 ? figures(a - n, a - 1) : null, prior = n === 1 ? "the day before" : `the ${n} days before`;
+  $("period").textContent = n === 1 ? long(D.days[a]) : `${full(D.days[a])} to ${full(D.days[b])}`;
+  $("from").value = D.days[a]; $("to").value = D.days[b]; $("earlier").disabled = a === 0; $("later").disabled = b === last;
+  press("presets", Object.keys(PRESETS).find(k => b === last && a === start0(k)));
+  const gap = before && 100 * (f.price / before.price - 1), lead = top(f);
+  $("finding").textContent = (gap == null || before.price <= 1 ? `Power cost ${num(f.price)} €/MWh on average. ` : Math.abs(gap) < 3 ? `Power cost about the same as ${prior}. ` :
+    gap > 100 ? `Power cost ${num(f.price / before.price, 1)} times as much as ${prior}. ` : `Power was ${num(Math.abs(gap))}% ${gap < 0 ? "cheaper" : "more expensive"} than ${prior}. `) + `${lead[0]} was the largest source, with ${num(lead[1])}%.`;
+  const was = text => before ? `${text} ${prior}` : "No earlier period to compare", card = inside => html`<div class="col-sm-6 col-lg-3"><div class="card">${inside}</div></div>`;
+  put("tiles", [card(stat("Average price", num(f.price) + " €/MWh", change(f.price, before?.price, -1), was(`${num(before?.price)} in`))),
+    card(stat("From renewables", num(f.renewable) + "%", change(f.renewable, before?.renewable, 1, true), was(`${num(before?.renewable)}% in`))),
+    card(stat(n === 1 ? "Electricity used" : "Used per day", num(f.use / n) + " GWh", change(f.use, before?.use, 0), was(`${num(before?.use / n)} in`))),
+    card(stat("Busiest hour", num(f.peak.v / 1000, 1) + " GW", "", `${(n > 300 ? full : brief)(f.peak.day)} at ${clock(f.peak.hour)}`))]);
   trend();
   const parts = share(f), most = Math.max(...parts.map(p => p[1]));
-  $("mix-note").textContent = `Share of all electricity generated, ${period}`;
-  $("mix").replaceChildren(...parts.map(([m, v]) => { const bar = node("i"); bar.style.width = 100 * v / most + "%"; bar.style.background = css(m); return node("div", {}, node("span", {textContent: m}), bar, node("b", {textContent: num(v) + "%"})); }));
+  put("mix", parts.map(([m, v]) => html`<tr><td class="text-nowrap"><span class="avatar avatar-xs bg-${COLORS[m] === "gray-400" ? "secondary" : COLORS[m]}-lt me-2">${icon(ICONS[m])}</span>${m}</td><td class="text-end text-secondary">${num(amount(f, m))}</td><td>${bar(100 * v / most, COLORS[m] === "gray-400" ? "secondary" : COLORS[m], num(v) + "%")}</td></tr>`));
   const low = best(f.hours, -1), high = best(f.hours, 1);
   $("hours-title").textContent = `Cheapest around ${clock(low)}, dearest around ${clock(high)}`;
-  chart($("hours"), {kind: "bar", height: 262, labels: f.hours.map((_, h) => clock(h)), unit: " €/MWh", label: "Average price at each hour of the day",
-    series: [{name: "Price", values: f.hours, colors: f.hours.map((_, i) => css(i === low ? "Hydro" : i === high ? "brick" : "Other"))}]});
+  chart($("hours"), {kind: "bar", labels: f.hours.map((_, h) => clock(h)), unit: " €/MWh", label: "Average price at each hour of the day",
+    series: [{name: "Price", color: "blue", values: f.hours, colors: f.hours.map((_, i) => i === low ? "teal" : i === high ? "red" : "blue")}]});
   $("stack-panel").hidden = n < 2;
   if (n > 1) {
     const size = n <= 45 ? "day" : n <= 200 ? "week" : "month", list = buckets(a, b, size);
-    $("stack-note").textContent = size === "day" ? "Electricity generated each day, GWh" : `Average electricity generated per day in each ${size}, GWh`;
-    chart($("stack"), {kind: "stack", height: 340, labels: list.map(k => k.label), tips: list.map(k => k.tip), unit: " GWh", label: "Generation by source over time",
-      open: size === "day" ? i => go(a + i, a + i) : null,
-      series: MIX.map(m => ({name: m, color: css(m), values: list.map(k => mean(k.days.map(i => group(m, i))))}))});
+    $("stack-note").textContent = size === "day" ? "Electricity generated each day, GWh. Click a day to open it." : `Average electricity generated per day in each ${size}, GWh`;
+    chart($("stack"), {kind: "stack", labels: list.map(k => k.label), tips: list.map(k => k.tip), unit: " GWh", label: "Generation by source over time", open: size === "day" ? i => go(a + i, a + i) : null,
+      series: MIX.map(m => ({name: m, color: COLORS[m], values: list.map(k => mean(k.days.map(i => group(m, i))))}))});
   }
+  list();
 }
 function trend() {
-  const [a, b] = range, n = b - a + 1, m = METRICS[n === 1 && !METRICS[metric].hourly ? "price" : metric];
+  const [a, b] = range, n = b - a + 1, key = n === 1 && !METRICS[metric].hourly ? "price" : metric, m = METRICS[key];
   $("metrics").querySelectorAll("button").forEach(x => { x.disabled = n === 1 && !METRICS[x.dataset.key].hourly; });
-  press($("metrics"), Object.keys(METRICS).find(k => METRICS[k] === m));
-  const common = {kind: "line", height: 320, unit: m.unit, digits: m.digits, zero: m !== METRICS.heat, label: m.title + " over time"};
-  const look = {name: m.name, color: css("Wind")};
-  $("trend-title").textContent = m.title;
+  press("metrics", key); $("trend-title").textContent = m.title;
+  const common = {kind: "line", unit: m.unit, digits: m.digits, zero: key !== "heat", label: m.title + " over time"}, look = {name: m.name, color: m.color};
   if (m.hourly && n <= 14) {
     const labels = [], tips = [], values = [], ticks = [];
     for (let i = a; i <= b; i++) { const v = m.hourly(i), h = hoursOf(v.length); if (n > 1) ticks.push(values.length + 12);
-      v.forEach((one, k) => { values.push(one); labels.push(n === 1 ? clock(h[k]) : brief(D.days[i])); tips.push(`${brief(D.days[i])}, ${clock(h[k])}`); }); }
+      v.forEach((one, k) => { values.push(one); labels.push(n === 1 ? clock(h[k]) : brief(D.days[i])); tips.push(`${brief(D.days[i])}, ${clock(h[k])}${h[k] === h[k - 1] ? " again" : ""}`); }); }
     $("trend-note").textContent = `Every hour,${m.unit}`;
     return chart($("trend"), {...common, labels, tips, ticks: n > 1 ? ticks : null, series: [{...look, values}]});
   }
   const list = buckets(a, b, n > 400 ? "week" : "day");
-  $("trend-note").textContent = `${n > 400 ? "Weekly" : "Daily"} average,${m.unit.startsWith("%") ? " %" : m.unit}`;
+  $("trend-note").textContent = `${n > 400 ? "Weekly" : "Daily"} average,${m.unit === "%" ? " %" : m.unit}`;
   chart($("trend"), {...common, labels: list.map(k => n > 200 ? when(D.days[k.days[0]], {month: "short", year: "2-digit"}) : k.label), tips: list.map(k => k.tip),
     open: n <= 400 ? i => go(a + i, a + i) : null, series: [{...look, values: list.map(k => mean(k.days.map(m.daily)))}]});
+}
+function list() {
+  const [a, b] = range, n = b - a + 1, size = 10;
+  $("list-foot").hidden = n === 1;
+  if (n === 1) {
+    const price = D.price[a], dearest = Math.max(...price, 1);
+    $("list-title").textContent = "Hour by hour"; $("list-note").textContent = long(D.days[a]);
+    put("list-head", html`<tr><th>Hour</th><th class="w-50">Price, €/MWh</th><th class="text-end">Demand, GW</th></tr>`);
+    return put("list", hoursOf(price.length).map((h, i) => html`<tr><td>${clock(h)}</td><td>${bar(100 * price[i] / dearest, "blue", num(price[i]))}</td><td class="text-end text-secondary">${num(D.demand[a][i] / 1000, 1)}</td></tr>`));
+  }
+  const from = b - page * size, to = Math.max(a, from - size + 1);
+  $("list-title").textContent = "Day by day"; $("list-note").textContent = "Newest first. Click a row to open that day.";
+  put("list-head", html`<tr><th>Day</th><th class="text-end">Price, €/MWh</th><th class="w-25">Renewables</th><th class="text-end">Used, GWh</th><th class="text-end">Peak, GW</th><th>Largest source</th></tr>`);
+  put("list", Array.from({length: from - to + 1}, (_, k) => { const i = from - k, f = figures(i, i), lead = top(f)[0];
+    return html`<tr data-day="${i}"><td class="text-nowrap"><a class="text-reset" href="#explore/${D.days[i]}/${D.days[i]}">${when(D.days[i], {weekday: "short", day: "numeric", month: "short", year: "numeric"})}</a></td><td class="text-end">${num(f.price)}</td><td>${bar(f.renewable, "green", num(f.renewable) + "%")}</td><td class="text-end text-secondary">${num(f.use)}</td><td class="text-end text-secondary">${num(f.peak.v / 1000, 1)}</td><td><span class="badge bg-${COLORS[lead]}-lt">${lead}</span></td></tr>`; }));
+  $("list").querySelectorAll("tr").forEach(r => { r.onclick = () => { go(+r.dataset.day, +r.dataset.day); scrollTo(0, 0); }; });
+  $("list-count").textContent = `${page * size + 1} to ${page * size + from - to + 1} of ${num(n)} days`;
+  $("list-prev").disabled = page === 0; $("list-next").disabled = to === a;
+  for (const id of ["list-prev", "list-next"]) $(id).parentElement.classList.toggle("disabled", $(id).disabled);
 }
 
 // ---- forecast ----
 const error = (guess, actual) => mean(guess.map((v, i) => 100 * Math.abs(v - actual[i]) / actual[i]));
 let fcDays;
 function forecast(day) {
-  const f = D.forecast[day], actual = D.demand[at[day]], hours = hoursOf(f.model.length), gw = list => list.map(v => v / 1000), top = best(f.model, 1);
-  $("fc-day").value = day; $("fc-earlier").disabled = day === fcDays[0]; $("fc-later").disabled = day === fcDays.at(-1);
-  press($("fc-days"), day); $("fc-title").textContent = long(day);
+  const f = D.forecast[day], actual = D.demand[at[day]], hours = hoursOf(f.model.length), gw = list => list.map(v => v / 1000), peak = best(f.model, 1);
+  $("fc-day").value = day; $("fc-earlier").disabled = day === fcDays[0]; $("fc-later").disabled = day === fcDays.at(-1); press("fc-days", day); $("fc-title").textContent = long(day);
   if (actual) {
-    const e = error(f.model, actual), b = error(f.baseline, actual);
-    $("fc-finding").textContent = `The forecast was off by ${num(e, 1)}% on average. Simply copying the same hours of the week before would have been off by ${num(b, 1)}%` + (e > b ? ", so on this day the simple guess was better." : ".");
-  } else $("fc-finding").textContent = `The model expects the highest demand at ${clock(hours[top])}, about ${num(f.model[top] / 1000, 1)} gigawatts. The real figures were not in yet when this data was saved.`;
-  chart($("fc-chart"), {kind: "line", height: 360, zero: false, labels: hours.map(clock), unit: " GW", digits: 1, label: "Actual demand, model forecast and last week's demand by hour",
-    series: [...(actual ? [{name: "What happened", color: css("Wind"), values: gw(actual)}] : []), {name: "Model forecast", color: css("Solar"), values: gw(f.model)},
-      {name: "Same hour the week before", color: css("Other"), dash: true, values: gw(f.baseline)}]});
+    const e = error(f.model, actual), b = error(f.baseline, actual), most = Math.max(e, b);
+    put("fc-result", html`<div class="subheader">Average miss</div><div class="h1 mb-1">${num(e, 1)}%</div><p class="text-secondary">${e < b ? "Closer than simply copying the week before." : "On this day, simply copying the week before was closer."}</p>
+      <div class="mt-auto"><div class="mb-1">Model</div>${bar(100 * e / most, "orange", num(e, 1) + "%")}<div class="mb-1 mt-3">Copying last week</div>${bar(100 * b / most, "secondary", num(b, 1) + "%")}</div>`);
+  } else put("fc-result", html`<div class="subheader">Expected peak</div><div class="h1 mb-1">${clock(hours[peak])}</div><p class="text-secondary">About ${num(f.model[peak] / 1000, 1)} gigawatts, roughly ${num(f.model[peak] / 1000)} large nuclear reactors.</p>
+      <div class="mt-auto text-secondary">${icon("clock", "me-1")}The real figures were not in yet when this data was saved.</div>`);
+  chart($("fc-chart"), {kind: "line", zero: false, labels: hours.map(clock), unit: " GW", digits: 1, label: "Actual demand, model forecast and last week's demand by hour",
+    series: [...(actual ? [{name: "What happened", color: "blue", values: gw(actual)}] : []), {name: "Model forecast", color: "orange", values: gw(f.model)}, {name: "Same hour the week before", color: "gray-400", dash: true, values: gw(f.baseline)}]});
 }
 function scores() {
-  const r = D.model, t = r.overall, kinds = [["Working days", "working day"], ["Weekends", "weekend"], ["Regional holidays", "regional holiday"], ["National holidays", "national holiday"]];
-  const most = Math.max(...kinds.map(k => r.by_day_type[k[1]].baseline_mape));
-  $("score-title").textContent = `Average error: ${num(t.model_mape, 1)}%, against ${num(t.baseline_mape, 1)}% for copying last week`;
-  $("score-note").textContent = `Measured on ${num(t.hours)} hours, ${full(r.test[0])} to ${full(r.test[1])}, that the model had not seen. Shorter bars are better.`;
-  $("scores").replaceChildren(...kinds.map(([title, key]) => node("div", {}, node("h3", {textContent: title}), ...[["Model", "model_mape", "Solar"], ["Copy last week", "baseline_mape", "Other"]].map(([name, field, color]) => {
-    const v = r.by_day_type[key][field], bar = node("i"); bar.style.width = 100 * v / most + "%"; bar.style.background = css(color);
-    return node("div", {}, node("span", {textContent: name}), bar, node("b", {textContent: num(v, 1) + "%"}));
-  }))));
-  $("weakness").textContent = `On ${num(100 - r.days_model_beats_baseline_pct)}% of days, copying last week was closer. The worst day was ${full(r.worst_days[0].date)}, off by ${num(r.worst_days[0].model_mape, 1)}%.`;
+  const r = D.model, t = r.overall, worst = r.worst_days[0], kinds = [["All days", t], ["Working days", r.by_day_type["working day"]], ["Weekends", r.by_day_type.weekend], ["Regional holidays", r.by_day_type["regional holiday"]], ["National holidays", r.by_day_type["national holiday"]]];
+  const most = Math.max(...kinds.map(k => k[1].baseline_mape));
+  $("score-title").textContent = `Average error ${num(t.model_mape, 1)}%, against ${num(t.baseline_mape, 1)}% for copying last week`;
+  $("score-note").textContent = `${num(t.hours)} hours the model had not seen, ${full(r.test[0])} to ${full(r.test[1])}. Lower is better.`;
+  put("scores", kinds.map(([title, v]) => html`<tr><td class="text-nowrap">${title}</td><td>${bar(100 * v.model_mape / most, "orange", num(v.model_mape, 1) + "%")}</td><td>${bar(100 * v.baseline_mape / most, "secondary", num(v.baseline_mape, 1) + "%")}</td></tr>`));
+  put("model-notes", [entry("chart-dots", "blue", "What it looks at", "Hour, weekday, public holidays, recent demand and the temperature forecast."),
+    entry("checklist", "green", "What it may not see", "Anything after the end of the day two days before. Automatic tests check this."),
+    entry("alert-triangle", "yellow", "Where it struggles", `On ${num(100 - r.days_model_beats_baseline_pct)}% of days, copying last week was closer. Its worst day was ${full(worst.date)}, off by ${num(worst.model_mape, 1)}%.`)]);
 }
 
 // ---- ask ----
+let asking = 0, shown;
+const pretty = c => { const t = c.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
+const cell = v => typeof v === "number" ? v.toLocaleString("en-GB", {maximumFractionDigits: 2, useGrouping: Math.abs(v) >= 1e4}) : String(v ?? "");
+function bubbles(question, inside) {
+  put("chat", html`<div><div class="row align-items-end justify-content-end"><div class="col col-lg-8"><div class="chat-bubble chat-bubble-me"><div class="chat-bubble-body"><p dir="auto">${question}</p></div></div></div><div class="col-auto"><span class="avatar">${icon("user")}</span></div></div></div>
+    <div><div class="row align-items-start"><div class="col-auto"><span class="avatar bg-primary text-white">${icon("message-chatbot")}</span></div><div class="col"><div class="chat-bubble"><div class="chat-bubble-body">${inside}</div></div></div></div></div>`);
+}
 function answer(r) {
-  $("asked").textContent = r.question; $("reply").textContent = r.answer; $("sql").textContent = r.sql; $("proof").hidden = !r.sql;
-  $("answer-chart").replaceChildren(); drawings.delete($("answer-chart"));
+  shown = r;
+  bubbles(r.question, html`<p dir="auto" class="fs-3">${r.answer}</p>${r.sql ? html`<div id="answer-chart" class="chart-md mt-3" hidden></div>
+    <details class="mt-3"><summary class="link-primary">Check the query and the numbers</summary><pre class="mt-2">${r.sql}</pre><div class="table-responsive chat-result"><table class="table table-sm mb-0"><thead><tr>${r.columns.map(c => html`<th>${pretty(c)}</th>`)}</tr></thead><tbody>${r.rows.slice(0, 200).map(row => html`<tr>${row.map(v => html`<td>${cell(v)}</td>`)}</tr>`)}</tbody></table></div></details>` : ""}`);
   if (!r.sql) return;
-  const pretty = c => { const t = c.replaceAll("_", " "); return t[0].toUpperCase() + t.slice(1); };
-  $("rows").replaceChildren(table(r.columns.map(pretty), r.rows.slice(0, 200).map(row => row.map(v => typeof v === "number" ? v.toLocaleString("en-GB", {maximumFractionDigits: 2, useGrouping: Math.abs(v) >= 1e4}) : String(v ?? "")))));
   const measures = r.columns.map((_, i) => i).filter(i => i && r.rows.every(row => row[i] == null || typeof row[i] === "number"));
   if (r.chart === "none" || r.rows.length < 2 || !measures.length) return;
   // Several measures share the axis only when they are of a similar size; otherwise the last one is drawn.
   const size = i => Math.max(...r.rows.map(row => Math.abs(row[i] || 0))), sizes = measures.map(size);
   const drawn = measures.length < 4 && Math.max(...sizes) < 8 * Math.min(...sizes) ? measures : measures.slice(-1);
-  const rows = [...r.rows].slice(0, 400), first = rows[0][0];
+  const rows = r.rows.slice(0, 400), first = rows[0][0];
   if (typeof first === "number" || /^\d{4}-/.test(first)) rows.sort((p, q) => p[0] > q[0] ? 1 : -1);
   const monthly = rows.every(row => /^\d{4}-\d\d-01$/.test(row[0]));
   const text = v => monthly ? when(v, {month: "short"}) : /^\d{4}-\d\d-\d\d$/.test(v) ? brief(v) : /hour/i.test(r.columns[0]) && typeof v === "number" ? clock(v) : String(v);
-  const colors = ["Wind", "Solar", "Hydro"];
-  chart($("answer-chart"), {kind: r.chart === "bar" && drawn.length === 1 ? "bar" : "line", height: 260, digits: size(drawn[0]) < 100 ? 1 : 0, labels: rows.map(row => text(row[0])), label: "Chart of the result",
-    series: drawn.map((c, k) => ({name: pretty(r.columns[c]), color: css(colors[k]), values: rows.map(row => row[c])}))});
+  $("answer-chart").hidden = false;
+  chart($("answer-chart"), {kind: r.chart === "bar" && drawn.length === 1 ? "bar" : "line", digits: size(drawn[0]) < 100 ? 1 : 0, labels: rows.map(row => text(row[0])), label: "Chart of the result",
+    series: drawn.map((c, k) => ({name: pretty(r.columns[c]), color: ["blue", "orange", "teal"][k], values: rows.map(row => row[c])}))});
 }
-let asking = 0;
 async function send(question) {
-  const id = ++asking, button = $("ask-form").querySelector("button");
-  button.disabled = true;
-  answer({question, answer: "Working on it. This takes a few seconds…", sql: ""});
+  const id = ++asking, button = $("ask-form").querySelector("button"); button.disabled = true;
+  bubbles(question, html`<p class="text-secondary fst-italic mb-0">Looking it up<span class="animated-dots"></span></p>`);
   let r;
   try {
     const res = await fetch("ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
@@ -289,59 +280,74 @@ async function send(question) {
 }
 function ask() {
   const items = D.answers.items;
-  $("examples-title").textContent = D.live ? "Or try one of these" : "Pick a question";
-  choices($("examples"), items.map((q, i) => [String(i), q.question]), k => {
-    press($("examples"), k);
-    if (D.live) { $("q").value = items[k].question; send(items[k].question); }
-    else { answer(items[k]); if (innerWidth <= 900) $("answer").scrollIntoView(); }
-  });
+  $("examples-title").textContent = D.live ? "Try one of these" : "Pick a question";
+  put("examples", items.map((q, i) => html`<button type="button" class="list-group-item list-group-item-action" data-key="${i}">${q.question}</button>`));
+  $("examples").querySelectorAll("button").forEach(b => { b.onclick = () => { const q = items[b.dataset.key]; press("examples", b.dataset.key);
+    if (D.live) { $("q").value = q.question; send(q.question); } else answer(q); if (innerWidth < 992) $("chat").scrollIntoView({block: "center"}); }; });
   $("ask-form").hidden = !D.live;
-  $("ask-form").onsubmit = e => { e.preventDefault(); press($("examples"), ""); send($("q").value.trim()); };
-  $("ask-note").textContent = D.live ? "Each new question uses a tiny amount of the owner’s Claude API credit."
-    : `These are the assistant’s own answers, recorded on ${full(D.answers.asked)}. Typing your own question works only in the version on the author’s computer, because every question costs money and needs the database.`;
-  press($("examples"), "0"); answer(items[0]);
+  $("ask-form").onsubmit = e => { e.preventDefault(); press("examples", ""); send($("q").value.trim()); };
+  $("ask-note").textContent = D.live ? "" : `These are the assistant’s own answers, recorded on ${full(D.answers.asked)}. Typing your own question works only on the author’s computer, because each one costs money and needs the database.`;
+  $("ask-note").hidden = D.live; press("examples", "0"); shown = items[0];
+  const card = (name, tone, title, text) => html`<div class="col-md-4"><div class="card"><div class="card-body"><span class="avatar bg-${tone}-lt mb-3">${icon(name)}</span><h3 class="card-title mb-1">${title}</h3><div class="text-secondary">${text}</div></div></div></div>`;
+  put("ask-facts", [card("table", "blue", "What it knows", "Demand, prices and temperature by hour, sources of power by day, and how good the forecasts were."),
+    card("info-circle", "yellow", "What it does not know", "Other countries, future prices, or your own bill. It should say so instead of guessing."),
+    card("checklist", "green", `${$("ask-facts").dataset.accuracy} test questions right`, "It can still be wrong, so every answer comes with its query.")]);
 }
 
 // ---- how it works ----
 function about() {
+  put("steps", [["database-import", "blue", "Collect", "Yesterday’s demand, prices, sources and weather arrive from two public services."], ["wand", "purple", "Clean", "Units and clock changes are sorted out. The original stays untouched."],
+    ["checklist", "green", "Test", "29 checks look for gaps, repeats and impossible values. If one fails, no forecast is made."], ["trending-up", "orange", "Forecast", "The model estimates demand for each hour of tomorrow."],
+    ["bell", "red", "Warn", "An unusual price or demand sends a short message to the author’s phone."]].map(([name, tone, title, text], i) =>
+    html`<div class="col-sm-6 col-lg"><div class="card"><div class="card-body"><div class="d-flex align-items-center mb-3"><span class="avatar bg-${tone}-lt">${icon(name)}</span><span class="ms-auto text-secondary">${i + 1}</span></div><h2 class="card-title mb-1">${title}</h2><div class="text-secondary">${text}</div></div></div></div>`));
   const e = D.example; if (!e) return;
-  const wrong = best(e.reported.map((v, i) => v - e.used[i]), 1), hours = hoursOf(e.used.length);
-  chart($("example"), {kind: "line", height: 320, labels: hours.map(clock), unit: " GW", digits: 1, label: "Published and adjusted demand on one day",
-    series: [{name: "As published", color: css("brick"), values: e.reported.map(v => v / 1000)}, {name: "After our adjustment", color: css("Wind"), values: e.used.map(v => v / 1000)}],
-    marks: [{i: wrong, v: e.reported[wrong] / 1000, text: `${full(e.day)}, ${clock(hours[wrong])}`}]});
+  $("example-title").textContent = `The night of ${full(e.day)}`;
+  chart($("example"), {kind: "line", labels: hoursOf(e.used.length).map(clock), unit: " GW", digits: 1, label: "Published and adjusted demand on one day",
+    series: [{name: "As published", color: "red", values: e.reported.map(v => v / 1000)}, {name: "After our adjustment", color: "blue", values: e.used.map(v => v / 1000)}]});
 }
 
 // ---- moving between sections ----
 const known = d => /^\d{4}-\d\d-\d\d$/.test(d || "") && d in at;
-function route(first) {
-  const [name, x, y] = location.hash.slice(1).split("/"), views = [...document.querySelectorAll("[data-view]")];
-  const view = views.some(v => v.dataset.view === name) ? name : "home", changed = views.find(v => !v.hidden)?.dataset.view !== view;
-  views.forEach(v => { v.hidden = v.dataset.view !== view; });
-  document.querySelectorAll("nav a").forEach(a => a.hash === "#" + view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-  $("tip").hidden = true;
-  if (view === "explore") known(x) && known(y) && x <= y ? explore(at[x], at[y]) : explore(Math.max(0, last - 6), last);
+let current;
+function route() {
+  if (location.hash === "#content") return;
+  const [name, x, y] = location.hash.slice(1).split("/"), view = VIEWS.some(v => v[0] === name) ? name : "home";
+  document.querySelectorAll("[data-view]").forEach(v => { v.hidden = v.dataset.view !== view; });
+  $("nav").querySelectorAll("li").forEach(li => { const on = li.dataset.key === view; li.classList.toggle("active", on); on ? li.firstChild.setAttribute("aria-current", "page") : li.firstChild.removeAttribute("aria-current"); });
+  $("navbar-menu").classList.remove("show");
+  // Charts are drawn once their section is visible, because they need its width.
+  if (view === "home") home();
+  if (view === "explore") known(x) && known(y) && x <= y ? explore(at[x], at[y]) : explore(start0(7), last);
   if (view === "forecast") forecast(D.forecast[x] ? x : fcDays.at(-1));
-  if (changed && !first) scrollTo(0, 0);
+  if (view === "ask" && shown) answer(shown);
+  if (view === "about") about();
+  if (current && current !== view) scrollTo(0, 0);
+  current = view;
+}
+function theme(name) {
+  document.documentElement.dataset.bsTheme = name;
+  $("theme").querySelector("use").setAttribute("href", "icons.svg#" + (name === "dark" ? "sun" : "moon"));
 }
 async function start() {
   const res = await fetch("data.json"); if (!res.ok) throw new Error(res.status);
   D = await res.json(); last = D.days.length - 1; at = Object.fromEntries(D.days.map((d, i) => [d, i])); fcDays = Object.keys(D.forecast).sort();
-  $("loading").hidden = true; document.querySelector("main").hidden = false;
-  $("fresh").textContent = `Latest complete day: ${long(D.days[last])}.`;
+  $("loading").hidden = true; $("fresh").textContent = `Latest complete day: ${full(D.days[last])}`;
   for (const id of ["from", "to"]) { $(id).min = D.days[0]; $(id).max = D.days[last];
     $(id).onchange = () => { let a = $("from").value, b = $("to").value; if (!known(a) || !known(b)) return; if (a > b) id === "from" ? b = a : a = b; location.hash = `explore/${a}/${b}`; }; }
-  choices($("presets"), Object.entries(PRESETS), preset);
-  choices($("metrics"), Object.entries(METRICS).map(([k, m]) => [k, m.name]), k => { metric = k; trend(); });
+  segments("presets", Object.entries(PRESETS), key => go(start0(key), last));
+  segments("metrics", Object.entries(METRICS).map(([k, m]) => [k, m.name]), k => { metric = k; trend(); });
   const move = way => { const [a, b] = range, n = b - a + 1, s = way < 0 ? Math.max(0, a - n) : Math.min(last - n + 1, a + n); go(s, s + n - 1); };
   $("earlier").onclick = () => move(-1); $("later").onclick = () => move(1);
+  $("list-prev").onclick = () => { page--; list(); }; $("list-next").onclick = () => { page++; list(); };
   const open = day => { location.hash = "forecast/" + day; };
-  const worst = D.model.worst_days[0].date;
-  choices($("fc-days"), [[fcDays.at(-1), "Next forecast"], [D.days[last], "Latest result"], ["2026-12-25", "Christmas Day"], [worst, "Worst day"]].filter(([d]) => D.forecast[d]), open);
+  segments("fc-days", [[fcDays.at(-1), "Next forecast"], [D.days[last], "Latest result"], ["2026-12-25", "Christmas Day"], [D.model.worst_days[0].date, "Worst day"]].filter(([d]) => D.forecast[d]), open);
   $("fc-day").min = fcDays[0]; $("fc-day").max = fcDays.at(-1);
   $("fc-day").onchange = () => D.forecast[$("fc-day").value] && open($("fc-day").value);
   $("fc-earlier").onclick = () => open(shift($("fc-day").value, -1)); $("fc-later").onclick = () => open(shift($("fc-day").value, 1));
-  home(); scores(); ask(); about(); route(true);
-  onhashchange = () => route();
+  scores(); ask(); route(); onhashchange = route;
 }
+put("nav", VIEWS.map(([key, text, name]) => html`<li class="nav-item" data-key="${key}"><a class="nav-link" href="#${key}"><span class="nav-link-icon">${icon(name)}</span><span class="nav-link-title">${text}</span></a></li>`));
+theme(document.documentElement.dataset.bsTheme);
+$("theme").onclick = () => { const name = document.documentElement.dataset.bsTheme === "dark" ? "light" : "dark"; localStorage.setItem("theme", name); theme(name); if (D) route(); };
 start().catch(e => { $("loading").textContent = "The data could not be loaded. Please reload the page."; console.error(e); });
 }

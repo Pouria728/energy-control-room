@@ -22,6 +22,7 @@ SITE = runpy.run_path(str(config.ROOT / "site" / "build.py"))  # the same page t
 FILES = {
     "/style.css": (config.ROOT / "site" / "style.css", "text/css"),
     "/app.js": (config.ROOT / "site" / "app.js", "text/javascript"),
+    "/icons.svg": (config.ROOT / "site" / "icons.svg", "image/svg+xml"),
     "/dashboard.png": (config.ROOT / "docs" / "dashboard.png", "image/png"),
 }
 
