@@ -1,0 +1,9 @@
+version: 2
+seeds:
+  - name: technology
+    description: English names and groups for the grid operator's technology codes.
+    config:
+      column_types: {technology_id: varchar(20), technology: varchar(40), source_group: varchar(40), is_renewable: int}
+    columns:
+      - name: technology_id
+        data_tests: [unique, not_null]

@@ -1,0 +1,7 @@
+version: 2
+sources:
+  - name: raw
+    description: Data exactly as the public APIs returned it.
+    tables: [{name: demand}, {name: generation}, {name: price}, {name: weather}]
+  - name: ops
+    tables: [{name: demand_forecast}]

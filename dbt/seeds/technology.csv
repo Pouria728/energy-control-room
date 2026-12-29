@@ -1,0 +1,15 @@
+technology_id,technology,source_group,is_renewable
+10288,Hydro,Hydro,1
+1446,Nuclear,Nuclear,0
+10289,Coal,Coal,0
+10290,Fuel and gas,Other non-renewable,0
+1451,Steam turbine,Other non-renewable,0
+1454,Combined cycle gas,Gas,0
+10291,Wind,Wind,1
+1458,Solar PV,Solar,1
+1459,Solar thermal,Solar,1
+10513,Biofuels,Other renewable,1
+10292,Other renewables,Other renewable,1
+10293,Cogeneration,Cogeneration,0
+10294,Non-renewable waste,Other non-renewable,0
+10295,Renewable waste,Other renewable,1

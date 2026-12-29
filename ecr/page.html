@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Ask the electricity data</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);--soft:light-dark(#666,#9c9c9c);--line:light-dark(#ddd,#3a3a3a);--series:light-dark(#257de0,#338ced)}
+body{font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:46rem;margin:2.5rem auto;padding:0 1rem}
+h1{font-size:1.5rem;margin:0 0 1rem}
+form{display:flex;gap:.5rem}
+input{flex:1;min-width:0;font:inherit;padding:.6rem .7rem;border:1px solid var(--soft);border-radius:6px;background:transparent;color:inherit}
+button{font:inherit;padding:.6rem 1.1rem;border:0;border-radius:6px;background:light-dark(#1b62b5,#338ced);color:light-dark(#fff,#111);cursor:pointer}
+button:disabled{opacity:.6}
+#answer{font-size:1.15rem;margin:1.5rem 0;min-height:1.7rem}
+pre,.scroll{overflow:auto;border:1px solid var(--line);border-radius:6px}
+pre{padding:.8rem;font-size:.85rem;white-space:pre-wrap}
+.scroll{max-height:22rem}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:.35rem .7rem;border-bottom:1px solid var(--line)}
+h2{font-size:1rem;margin:1.5rem 0 .4rem}
+svg{width:100%;height:auto;display:block}svg text{fill:var(--soft);font-size:12px}
+</style>
+<h1>Ask the electricity data</h1>
+<form><input id="q" aria-label="Question" placeholder="What share of yesterday's power came from wind?" required maxlength="500"><button>Ask</button></form>
+<div id="answer" role="status" dir="auto"></div>
+<div id="chart"></div>
+<section id="proof" hidden><h2>Query used</h2><pre id="sql"></pre><h2>Result</h2><div class="scroll"><table id="rows"></table></div></section>
+<script>
+const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg";
+const fmt=v=>typeof v==="number"?v.toLocaleString("en",{maximumFractionDigits:2}):String(v??"");
+function el(name,attrs,text){const e=document.createElementNS(NS,name);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
+function draw(kind,columns,rows){
+  $("chart").replaceChildren();
+  if(kind==="none"||rows.length<2||columns.length<2)return;
+  // One measure only: the last numeric column that is not the label. The table shows the rest.
+  let y=-1;columns.forEach((_,i)=>{if(i>0&&rows.every(r=>r[i]===null||typeof r[i]==="number"))y=i});
+  if(y<0)return;
+  const data=rows.filter(r=>r[y]!==null).slice(0,400),W=720,H=280,L=64,B=28,T=12,vals=data.map(r=>r[y]);
+  const lo=kind==="bar"?Math.min(0,...vals):Math.min(...vals),hi=Math.max(...vals,kind==="bar"?0:-Infinity),span=hi-lo||1;
+  const X=i=>L+(i+.5)*(W-L)/data.length,Y=v=>T+(hi-v)/span*(H-T-B);
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`${columns[y]} by ${columns[0]}`});
+  for(let k=0;k<=3;k++){const v=lo+span*k/3;svg.append(el("line",{x1:L,x2:W,y1:Y(v),y2:Y(v),stroke:"var(--line)"}),el("text",{x:L-8,y:Y(v)+4,"text-anchor":"end"},fmt(+v.toPrecision(3))))}
+  if(kind==="line")svg.append(el("path",{d:data.map((r,i)=>(i?"L":"M")+X(i)+" "+Y(r[y])).join(""),fill:"none",stroke:"var(--series)","stroke-width":2}));
+  const step=(W-L)/data.length;
+  data.forEach((r,i)=>{
+    if(kind==="bar")svg.append(el("rect",{x:X(i)-Math.min(step*.4,28),width:Math.min(step*.8,56),y:Math.min(Y(r[y]),Y(0)),height:Math.abs(Y(r[y])-Y(0)),rx:2,fill:"var(--series)"}));
+    const hit=el("rect",{x:X(i)-step/2,width:step,y:0,height:H,fill:"transparent"});hit.append(el("title",{},`${fmt(r[0])}: ${fmt(r[y])}`));svg.append(hit);
+    if(i%Math.ceil(data.length/8)===0)svg.append(el("text",{x:X(i),y:H-8,"text-anchor":"middle"},String(r[0]).slice(0,12)));
+  });
+  const h=document.createElement("h2");h.textContent=columns[y].replaceAll("_"," ");$("chart").append(h,svg);
+}
+document.querySelector("form").onsubmit=async e=>{
+  e.preventDefault();const b=document.querySelector("button");b.disabled=true;$("answer").textContent="Working on it…";$("proof").hidden=true;$("chart").replaceChildren();
+  try{
+    const res=await fetch("/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:$("q").value})}),d=await res.json();
+    if(!res.ok)throw new Error(d.error);
+    $("answer").textContent=d.answer;
+    if(d.sql){$("sql").textContent=d.sql;const t=$("rows");t.replaceChildren();
+      const add=(cells,tag)=>{const tr=t.insertRow();cells.forEach(c=>{const x=document.createElement(tag);x.textContent=fmt(c);tr.append(x)})};
+      add(d.columns.map(c=>c.replaceAll("_"," ")),"th");d.rows.slice(0,200).forEach(r=>add(r,"td"));$("proof").hidden=false;draw(d.chart,d.columns,d.rows)}
+  }catch(err){$("answer").textContent="That did not work: "+err.message}
+  b.disabled=false;
+};
+</script>
+</html>

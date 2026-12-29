@@ -1,0 +1,39 @@
+version: 2
+models:
+  - name: demand_hourly
+    columns:
+      - {name: ts_utc, data_tests: [unique, not_null]}
+      - {name: demand_mwh, data_tests: [not_null]}
+  - name: generation_daily
+    columns:
+      - {name: technology, description: Null means the operator added a code missing from the seed., data_tests: [not_null]}
+      - {name: generation_mwh, data_tests: [not_null]}
+  - name: price_hourly
+    columns:
+      - {name: ts_utc, data_tests: [unique, not_null]}
+      - {name: spot_price_eur_mwh, data_tests: [not_null]}
+  - name: weather_hourly
+    columns:
+      - {name: ts_utc, data_tests: [unique, not_null]}
+  - name: hourly_market
+    description: One row per hour of mainland Spain demand, with price and average temperature.
+    columns:
+      - {name: ts_utc, data_tests: [unique, not_null]}
+      - {name: spot_price_eur_mwh, data_tests: [not_null]}
+      - {name: temperature_c, data_tests: [not_null]}
+  - name: daily_generation
+    description: One row per day and technology.
+  - name: daily_summary
+    description: One row per day with the headline figures.
+    columns:
+      - {name: local_date, data_tests: [unique, not_null]}
+      - {name: renewable_share_pct, data_tests: [not_null]}
+  - name: hourly_forecast
+    description: Forecasts beside what happened. actual_mwh is null until the day has passed.
+    columns:
+      - {name: ts_utc, data_tests: [unique, not_null]}
+  - name: daily_forecast_error
+    description: Mean absolute percentage error per day.
+  - name: calendar
+    columns:
+      - {name: local_date, data_tests: [unique, not_null]}

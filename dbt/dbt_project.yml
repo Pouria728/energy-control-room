@@ -1,0 +1,16 @@
+name: energy_control_room
+version: "1.0"
+profile: energy_control_room
+model-paths: [models]
+seed-paths: [seeds]
+test-paths: [tests]
+macro-paths: [macros]
+models:
+  energy_control_room:
+    +materialized: table
+    +as_columnstore: false
+    clean: {+schema: clean}
+    report: {+schema: report}
+seeds:
+  energy_control_room:
+    +schema: clean
