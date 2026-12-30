@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Energy control room</title>
-<meta name="description" content="What electricity cost in Spain, what produced it and how much was used, for any day since January 2024. With a demand forecast and an assistant you can question.">
+<meta name="description" content="What electricity cost on the wholesale market in Spain, what produced it and how much was used, for any day since January 2024. With a demand forecast and an assistant you can question.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23066fd1'/%3E%3Cpath d='M18 4 8 18h7l-1 10 10-14h-7z' fill='%23fff'/%3E%3C/svg%3E">
 <script>document.documentElement.dataset.bsTheme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")</script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.4/dist/css/tabler.min.css" integrity="sha256-9d9nJ4YvDJmOjdgrNl1s7Nihu5sgVGNAcULW3CXGA00=" crossorigin="anonymous">
@@ -44,10 +44,13 @@
         </div>
         <div class="row row-deck row-cards mt-0" id="home-small"></div>
         <div class="row row-deck row-cards mt-0">
+          <div class="col-lg-8"><div class="alert alert-info mb-0" role="note"><div class="alert-icon"><svg class="icon"><use href="icons.svg#info-circle"/></svg></div><div><h4 class="alert-heading">These are wholesale market prices, not what you pay at home</h4><div class="alert-description">A household pays more per kWh: the bill adds grid charges, taxes and the supplier’s margin. This is a personal project built on public data, not an official service.</div></div></div></div>
+          <div class="col-lg-4"><a class="card card-link" href="#forecast" id="home-model"></a></div>
+        </div>
+        <div class="row row-deck row-cards mt-0">
           <div class="col-lg-8"><div class="card"><div class="card-body"><h2 class="card-title mb-1" id="hours-day-title"></h2><p class="text-secondary" id="hours-day-note"></p><div id="hours-day" class="chart-lg"></div></div></div></div>
           <div class="col-lg-4"><div class="card"><div class="card-header"><h2 class="card-title">What is it useful for?</h2></div>
             <div class="list-group list-group-flush list-group-hoverable" id="uses"></div></div></div>
-          <div class="col-12"><div class="alert alert-info mb-0" role="note"><div class="alert-icon"><svg class="icon"><use href="icons.svg#info-circle"/></svg></div><div><h4 class="alert-heading">A personal project, not an official service</h4><div class="alert-description">It uses public data. Prices are wholesale: a bill also includes grid charges, taxes and the supplier’s margin.</div></div></div></div>
         </div>
       </div></div>
     </section>
@@ -107,7 +110,7 @@
       <div class="page-body"><div class="container-xl"><div class="card"><div class="row g-0">
         <div class="col-lg-4 border-end"><div class="card-header"><h2 class="card-title" id="examples-title"></h2></div><div class="list-group list-group-flush list-group-hoverable" id="examples"></div></div>
         <div class="col-lg-8 d-flex flex-column"><div class="card-body flex-fill"><div class="chat"><div class="chat-bubbles" id="chat" aria-live="polite"></div></div></div>
-          <div class="card-footer"><form id="ask-form" hidden><div class="input-group"><input class="form-control" id="q" required maxlength="500" autocomplete="off" aria-label="Your question" placeholder="Type a question in any language"><button class="btn btn-primary"><svg class="icon"><use href="icons.svg#send"/></svg>Ask</button></div></form><div class="text-secondary" id="ask-note"></div></div></div>
+          <div class="card-footer"><form id="ask-form" hidden><div class="input-group"><input class="form-control" id="q" required maxlength="500" autocomplete="off" aria-label="Your question" placeholder="Type a question in any language"><button class="btn btn-primary"><svg class="icon"><use href="icons.svg#send"/></svg>Ask</button></div></form><div class="text-secondary" id="ask-note"></div><div class="text-secondary mt-2">Prices in the answers are wholesale market prices, not household bills.</div></div></div>
       </div></div>
       <div class="row row-deck row-cards mt-0" id="ask-facts" data-accuracy="<!--ACCURACY-->"></div>
       </div></div>

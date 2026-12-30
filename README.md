@@ -11,7 +11,7 @@
 
 ![Power BI dashboard for the week of 21 December 2026](docs/dashboard.png)
 
-*The Power BI report in [powerbi/](powerbi/README.md), captured in Power BI Desktop.*
+*The Power BI report in [powerbi/](powerbi/README.md), captured in Power BI Desktop. Prices in this project are wholesale market prices, not household bills.*
 
 ## Model against baseline
 

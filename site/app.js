@@ -113,22 +113,24 @@ function home() {
   const f = figures(last, last), first = Math.max(0, last - 30), usual = figures(first, last - 1), recent = D.days.slice(first, last + 1), biggest = top(f);
   const next = fcDays.at(-1), plan = D.forecast[next].model, peak = best(plan, 1);
   const word = (now, before, up, down) => now > before * 1.1 ? up : now < before * .9 ? down : "about the same as usual";
-  put("welcome", html`<h2 class="h2">Power was ${word(f.price, usual.price, "more expensive than usual", "cheaper than usual")}</h2>
-    <p class="text-secondary">See what electricity cost, what produced it and how much Spain used, for any day since January 2024.</p>
+  put("welcome", html`<h2 class="h2">Wholesale power was ${word(f.price, usual.price, "more expensive than usual", "cheaper than usual")}</h2>
+    <p class="text-secondary">See what electricity cost on the wholesale market, what produced it and how much Spain used, for any day since January 2024.</p>
     <div class="mt-auto"><div class="subheader">Latest day</div><div class="h3">${when(day, {weekday: "long", day: "numeric", month: "long"})}</div>
     <div class="btn-list"><a class="btn btn-primary" href="#explore">Explore</a><a class="btn" href="#ask">Ask a question</a></div></div>`);
   donut($("home-mix"), share(f), "Share of each source on the latest day");
-  put("home-price", stat("Average price", cents(f.price), change(f.price, usual.price, -1), `per kWh, about one wash. The 30 days before: ${cents(usual.price)}`, "spark-price"));
+  put("home-price", stat("Wholesale price", cents(f.price), change(f.price, usual.price, -1), `per kWh on the market, not on a bill. The 30 days before: ${cents(usual.price)}`, "spark-price"));
   put("home-green", stat("From renewables", num(f.renewable) + "%", change(f.renewable, usual.renewable, 1, true), `of all power. The 30 days before: ${num(usual.renewable)}%`, "spark-green"));
   const spark = (id, values, tone, unit, digits) => chart($(id), {kind: "line", small: true, labels: recent.map(full), unit, digits, label: "The last 31 days", series: [{name: "Daily average", color: tone, values}]});
   spark("spark-price", recent.map((_, i) => mean(D.price[first + i]) / 10), "blue", "¢", 1);
   spark("spark-green", recent.map((_, i) => figures(first + i, first + i).renewable), "green", "%", 0);
-  put("home-small", [small("coin", "teal", `Cheapest at ${clock(hours[low])}`, cents(price[low]) + " per kWh"), small("clock", "red", `Dearest at ${clock(hours[high])}`, cents(price[high]) + " per kWh"),
+  put("home-small", [small("coin", "teal", `Cheapest at ${clock(hours[low])}`, cents(price[low]) + " per kWh, wholesale"), small("clock", "red", `Dearest at ${clock(hours[high])}`, cents(price[high]) + " per kWh, wholesale"),
     small(ICONS[biggest[0]], COLORS[biggest[0]], `${biggest[0]} led with ${num(biggest[1])}%`, "Largest source of power"), small("trending-up", "purple", `Next peak: ${clock(hoursOf(plan.length)[peak])}`, `${brief(next)}, about ${num(plan[peak] / 1000, 1)} GW`)]);
-  $("hours-day-title").textContent = "Price hour by hour"; $("hours-day-note").textContent = `${long(day)}, cents per kilowatt-hour`;
+  const score = D.model.overall;
+  put("home-model", html`<div class="card-body"><div class="subheader">Forecast error in 2026</div><div class="d-flex align-items-baseline"><div class="h1 mb-0 me-2">${num(score.model_mape, 2)}%</div><div class="text-secondary">against ${num(score.baseline_mape, 2)}% for the baseline</div></div><div class="text-secondary mt-1">Average miss on ${num(score.hours)} hours the model had not seen. The baseline copies the same hour a week before.</div></div>`);
+  $("hours-day-title").textContent = "Wholesale price hour by hour"; $("hours-day-note").textContent = `${long(day)}, cents per kilowatt-hour`;
   chart($("hours-day"), {kind: "bar", labels: hours.map(clock), digits: 1, unit: "¢", label: "Wholesale price by hour on the latest day",
     series: [{name: "Price", color: "blue", values: price.map(v => v / 10), colors: price.map((_, i) => i === low ? "teal" : i === high ? "red" : "blue")}]});
-  put("uses", [entry("receipt", "teal", "You pay an electricity bill", "See which hours tend to be cheap, and what wind and sun do to the price.", "#explore"),
+  put("uses", [entry("receipt", "teal", "You pay an electricity bill", "See when the market tends to be cheap. Your own bill also has taxes, grid charges and a margin.", "#explore"),
     entry("building-factory-2", "blue", "You work with energy", "Suppliers, factories and grid operators plan around tomorrow’s demand.", "#forecast"),
     entry("code", "purple", "You work with data", "Follow the path from public data to tests, a forecast and an assistant.", "#about"),
     entry("message-chatbot", "orange", "You just have a question", "See how the assistant answers, and check its query.", "#ask")]);
@@ -163,10 +165,10 @@ function explore(a, b) {
   $("from").value = D.days[a]; $("to").value = D.days[b]; $("earlier").disabled = a === 0; $("later").disabled = b === last;
   press("presets", Object.keys(PRESETS).find(k => b === last && a === start0(k)));
   const gap = before && 100 * (f.price / before.price - 1), lead = top(f);
-  $("finding").textContent = (gap == null || before.price <= 1 ? `Power cost ${num(f.price)} €/MWh on average. ` : Math.abs(gap) < 3 ? `Power cost about the same as ${prior}. ` :
-    gap > 100 ? `Power cost ${num(f.price / before.price, 1)} times as much as ${prior}. ` : `Power was ${num(Math.abs(gap))}% ${gap < 0 ? "cheaper" : "more expensive"} than ${prior}. `) + `${lead[0]} was the largest source, with ${num(lead[1])}%.`;
+  $("finding").textContent = (gap == null || before.price <= 1 ? `Wholesale power cost ${num(f.price)} €/MWh on average. ` : Math.abs(gap) < 3 ? `Wholesale power cost about the same as ${prior}. ` :
+    gap > 100 ? `Wholesale power cost ${num(f.price / before.price, 1)} times as much as ${prior}. ` : `Wholesale power was ${num(Math.abs(gap))}% ${gap < 0 ? "cheaper" : "more expensive"} than ${prior}. `) + `${lead[0]} was the largest source, with ${num(lead[1])}%.`;
   const was = text => before ? `${text} ${prior}` : "No earlier period to compare", card = inside => html`<div class="col-sm-6 col-lg-3"><div class="card">${inside}</div></div>`;
-  put("tiles", [card(stat("Average price", num(f.price) + " €/MWh", change(f.price, before?.price, -1), was(`${num(before?.price)} in`))),
+  put("tiles", [card(stat("Average wholesale price", num(f.price) + " €/MWh", change(f.price, before?.price, -1), was(`${num(before?.price)} in`))),
     card(stat("From renewables", num(f.renewable) + "%", change(f.renewable, before?.renewable, 1, true), was(`${num(before?.renewable)}% in`))),
     card(stat(n === 1 ? "Electricity used" : "Used per day", num(f.use / n) + " GWh", change(f.use, before?.use, 0), was(`${num(before?.use / n)} in`))),
     card(stat("Busiest hour", num(f.peak.v / 1000, 1) + " GW", "", `${(n > 300 ? full : brief)(f.peak.day)} at ${clock(f.peak.hour)}`))]);
@@ -174,8 +176,8 @@ function explore(a, b) {
   const parts = share(f), most = Math.max(...parts.map(p => p[1]));
   put("mix", parts.map(([m, v]) => html`<tr><td class="text-nowrap"><span class="avatar avatar-xs bg-${COLORS[m] === "gray-400" ? "secondary" : COLORS[m]}-lt me-2">${icon(ICONS[m])}</span>${m}</td><td class="text-end text-secondary">${num(amount(f, m))}</td><td>${bar(100 * v / most, COLORS[m] === "gray-400" ? "secondary" : COLORS[m], num(v) + "%")}</td></tr>`));
   const low = best(f.hours, -1), high = best(f.hours, 1);
-  $("hours-title").textContent = `Cheapest around ${clock(low)}, dearest around ${clock(high)}`;
-  chart($("hours"), {kind: "bar", labels: f.hours.map((_, h) => clock(h)), unit: " €/MWh", label: "Average price at each hour of the day",
+  $("hours-title").textContent = `Wholesale price: cheapest around ${clock(low)}, dearest around ${clock(high)}`;
+  chart($("hours"), {kind: "bar", labels: f.hours.map((_, h) => clock(h)), unit: " €/MWh", label: "Average wholesale price at each hour of the day",
     series: [{name: "Price", color: "blue", values: f.hours, colors: f.hours.map((_, i) => i === low ? "teal" : i === high ? "red" : "blue")}]});
   $("stack-panel").hidden = n < 2;
   if (n > 1) {
@@ -209,12 +211,12 @@ function list() {
   if (n === 1) {
     const price = D.price[a], dearest = Math.max(...price, 1);
     $("list-title").textContent = "Hour by hour"; $("list-note").textContent = long(D.days[a]);
-    put("list-head", html`<tr><th>Hour</th><th class="w-50">Price, €/MWh</th><th class="text-end">Demand, GW</th></tr>`);
+    put("list-head", html`<tr><th>Hour</th><th class="w-50">Wholesale price, €/MWh</th><th class="text-end">Demand, GW</th></tr>`);
     return put("list", hoursOf(price.length).map((h, i) => html`<tr><td>${clock(h)}</td><td>${bar(100 * price[i] / dearest, "blue", num(price[i]))}</td><td class="text-end text-secondary">${num(D.demand[a][i] / 1000, 1)}</td></tr>`));
   }
   const from = b - page * size, to = Math.max(a, from - size + 1);
   $("list-title").textContent = "Day by day"; $("list-note").textContent = "Newest first. Click a row to open that day.";
-  put("list-head", html`<tr><th>Day</th><th class="text-end">Price, €/MWh</th><th class="w-25">Renewables</th><th class="text-end">Used, GWh</th><th class="text-end">Peak, GW</th><th>Largest source</th></tr>`);
+  put("list-head", html`<tr><th>Day</th><th class="text-end">Wholesale price, €/MWh</th><th class="w-25">Renewables</th><th class="text-end">Used, GWh</th><th class="text-end">Peak, GW</th><th>Largest source</th></tr>`);
   put("list", Array.from({length: from - to + 1}, (_, k) => { const i = from - k, f = figures(i, i), lead = top(f)[0];
     return html`<tr data-day="${i}"><td class="text-nowrap"><a class="text-reset" href="#explore/${D.days[i]}/${D.days[i]}">${when(D.days[i], {weekday: "short", day: "numeric", month: "short", year: "numeric"})}</a></td><td class="text-end">${num(f.price)}</td><td>${bar(f.renewable, "green", num(f.renewable) + "%")}</td><td class="text-end text-secondary">${num(f.use)}</td><td class="text-end text-secondary">${num(f.peak.v / 1000, 1)}</td><td><span class="badge bg-${COLORS[lead]}-lt">${lead}</span></td></tr>`; }));
   $("list").querySelectorAll("tr").forEach(r => { r.onclick = () => { go(+r.dataset.day, +r.dataset.day); scrollTo(0, 0); }; });
@@ -296,16 +298,16 @@ function ask() {
   $("ask-note").textContent = D.live ? "" : `These are the assistant’s own answers, recorded on ${full(D.answers.asked)}. Typing your own question works only on the author’s computer, because each one costs money and needs the database.`;
   $("ask-note").hidden = D.live; press("examples", "0"); shown = items[0];
   const card = (name, tone, title, text) => html`<div class="col-md-4"><div class="card"><div class="card-body"><span class="avatar bg-${tone}-lt mb-3">${icon(name)}</span><h3 class="card-title mb-1">${title}</h3><div class="text-secondary">${text}</div></div></div></div>`;
-  put("ask-facts", [card("table", "blue", "What it knows", "Demand, prices and temperature by hour, sources of power by day, and how good the forecasts were."),
+  put("ask-facts", [card("table", "blue", "What it knows", "Demand, wholesale prices and temperature by hour, sources of power by day, and how good the forecasts were."),
     card("info-circle", "yellow", "What it does not know", "Other countries, future prices, or your own bill. It should say so instead of guessing."),
     card("checklist", "green", `${$("ask-facts").dataset.accuracy} test questions right`, "It can still be wrong, so every answer comes with its query.")]);
 }
 
 // ---- how it works ----
 function about() {
-  put("steps", [["database-import", "blue", "Collect", "Yesterday’s demand, prices, sources and weather arrive from two public services."], ["wand", "purple", "Clean", "Units and clock changes are sorted out. The original stays untouched."],
+  put("steps", [["database-import", "blue", "Collect", "Yesterday’s demand, wholesale prices, sources and weather arrive from two public services."], ["wand", "purple", "Clean", "Units and clock changes are sorted out. The original stays untouched."],
     ["checklist", "green", "Test", "29 checks look for gaps, repeats and impossible values. If one fails, no forecast is made."], ["trending-up", "orange", "Forecast", "The model estimates demand for each hour of tomorrow."],
-    ["bell", "red", "Warn", "An unusual price or demand sends a short message to the author’s phone."]].map(([name, tone, title, text], i) =>
+    ["bell", "red", "Warn", "An unusual wholesale price or demand sends a short message to the author’s phone."]].map(([name, tone, title, text], i) =>
     html`<div class="col-sm-6 col-lg"><div class="card"><div class="card-body"><div class="d-flex align-items-center mb-3"><span class="avatar bg-${tone}-lt">${icon(name)}</span><span class="ms-auto text-secondary">${i + 1}</span></div><h2 class="card-title mb-1">${title}</h2><div class="text-secondary">${text}</div></div></div></div>`));
   const e = D.example; if (!e) return;
   $("example-title").textContent = `The night of ${full(e.day)}`;

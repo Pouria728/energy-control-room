@@ -38,7 +38,7 @@ def evaluate(days, index):
             continue
         side = "above" if now > 0 else "below"
         if kind == "price":
-            found[kind] = f"Price {side} normal: {days[index][1]:.0f} EUR/MWh, usual level {normal:.0f}."
+            found[kind] = f"Wholesale price {side} normal: {days[index][1]:.0f} EUR/MWh, usual level {normal:.0f}."
         else:
             found[kind] = f"Demand {side} forecast: {days[index][2] / 1000:.0f} GWh, expected {normal / 1000:.0f}."
     return found
@@ -65,7 +65,7 @@ def summary(problems=()):
     new = {k: v for k, v in found.items() if k not in sent}
     lines = [f"{day:%A %d %B %Y}, mainland Spain.",
              " ".join(new.values()) or "Nothing new to report.",
-             f"Average price {price:.0f} EUR/MWh, peak demand {peak / 1000:.1f} GW, renewables {renewable:.0f}% of generation."]
+             f"Average wholesale price {price:.0f} EUR/MWh, peak demand {peak / 1000:.1f} GW, renewables {renewable:.0f}% of generation."]
     return {"alert": bool(new), "date": str(day), "kinds": list(new), "text": "\n".join(lines),
             "subject": f"Energy alert {day}: {', '.join(new)}"}
 

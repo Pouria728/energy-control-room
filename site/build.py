@@ -39,7 +39,7 @@ def page():
     documents = [
         ("The week in the market, a one-page note", document(max(DOCS.glob("week_*.md")).name)),
         ("What we saw in the source data, and our evidence", document("data_quality.md")),
-        ("The Power BI report", '<p>The same tables also feed a Power BI report. This is a picture of it; the file is in the '
+        ("The Power BI report", '<p>The same tables also feed a Power BI report. This is a picture of it; its price is the wholesale market price, not a household bill. The file is in the '
          'repository.</p><img class="img-fluid rounded border" src="dashboard.png" loading="lazy" alt="Power BI report for one week: '
          'renewable share, price, peak demand, forecast error, demand by hour and generation by source">'),
         ("Tools used", '<p>Python, SQL Server, dbt, LightGBM, Claude, n8n, Power BI and GitHub Actions. This site uses '
