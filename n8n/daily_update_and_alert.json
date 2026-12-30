@@ -37,7 +37,7 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={}",
+        "jsonBody": "={{ JSON.stringify({catch_up: $json.event === 'Instance started'}) }}",
         "options": {
           "timeout": 900000
         }
@@ -184,6 +184,36 @@
         180
       ],
       "parameters": {}
+    },
+    {
+      "id": "8",
+      "name": "When n8n starts",
+      "type": "n8n-nodes-base.n8nTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        -180
+      ],
+      "parameters": {
+        "events": [
+          "init"
+        ]
+      }
+    },
+    {
+      "id": "9",
+      "name": "Wait for the service",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        -180
+      ],
+      "parameters": {
+        "amount": 2,
+        "unit": "minutes"
+      },
+      "webhookId": "ecr-wait-for-service"
     }
   ],
   "connections": {
@@ -240,6 +270,28 @@
       ]
     },
     "Run by hand": {
+      "main": [
+        [
+          {
+            "node": "Run daily update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When n8n starts": {
+      "main": [
+        [
+          {
+            "node": "Wait for the service",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for the service": {
       "main": [
         [
           {

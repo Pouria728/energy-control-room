@@ -70,7 +70,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/alerts/sent":
                 alerts.mark_sent(body["date"], body["kinds"])
                 return self.reply(200, {"ok": True})
+            # n8n sends catch_up when it starts. The run then happens only if today's was missed.
+            catch_up = body.get("catch_up") is True
+            if catch_up and not daily.missed():
+                return self.reply(200, {"ok": True, "skipped": True, "alert": False, "text": "Nothing to catch up on."})
             if not running.acquire(blocking=False):
+                if catch_up:
+                    return self.reply(200, {"ok": True, "skipped": True, "alert": False, "text": "A run is in progress."})
                 return self.reply(409, {"error": "a run is already in progress"})
             try:
                 # Problems are reported in the body. An HTTP error here would mean the run itself crashed.

@@ -54,7 +54,7 @@ Public APIs ──> raw ──> clean ──> report ──> Power BI, assistant
                                        └── forecast (LightGBM)
 ```
 
-n8n starts the run every morning at 09:00 and sends a three-line Telegram message when the price or demand is unusual, or when a quality test fails. Replayed over 2026, the price and demand rules would have sent 20 messages.
+n8n starts the run every morning at 09:00, or as soon as it is started later that day, and sends a three-line Telegram message when the price or demand is unusual, or when a quality test fails. Replayed over 2026, the price and demand rules would have sent 20 messages.
 
 | Part | Where |
 |---|---|

@@ -5,9 +5,35 @@
 import json
 import subprocess
 import sys
+from datetime import datetime, time, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from . import alerts, config, db, forecast, ingest, publish
+
+
+MADRID = ZoneInfo("Europe/Madrid")
+DUE = time(9)  # the same hour as the schedule in n8n
+LAST_RUN = config.ROOT / "logs" / "last_good_run.txt"
+
+
+def missed(now=None):
+    """True when today's run is due and no good run has finished since it became due."""
+    now = now or datetime.now(MADRID)
+    due = datetime.combine(now.date(), DUE, MADRID)
+    try:
+        last = datetime.fromisoformat(LAST_RUN.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):  # no record yet
+        last = None
+    return now >= due and (last is None or last < due)
+
+
+def record(outcome, now=None):
+    """Remember a run that went well and brought in yesterday's data."""
+    now = now or datetime.now(MADRID)
+    if outcome["ok"] and outcome["date"] == str(now.date() - timedelta(days=1)):
+        LAST_RUN.parent.mkdir(exist_ok=True)
+        LAST_RUN.write_text(now.isoformat(), encoding="utf-8")
 
 
 def dbt(*args):
@@ -35,7 +61,9 @@ def run():
         problems += dbt("--select", "hourly_forecast+")
     if not problems:  # the public site only ever gets data that passed
         problems += publish.run()
-    return {"ok": not problems, "problems": problems, **alerts.summary(problems)}
+    outcome = {"ok": not problems, "problems": problems, **alerts.summary(problems)}
+    record(outcome)
+    return outcome
 
 
 if __name__ == "__main__":
